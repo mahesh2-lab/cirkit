@@ -77,6 +77,9 @@ export const Toolbar: React.FC<{ simulationBlocked?: boolean }> = React.memo(({ 
   const panelOpen = useArduinoStore((s) => s.panelOpen);
   const togglePanel = useArduinoStore((s) => s.togglePanel);
   const isSimPaused = useArduinoStore((s) => s.isSimPaused);
+  const isCompiling = useArduinoStore((s) =>
+    Object.values(s.compileByPart).some((entry) => entry.compiling),
+  );
   const pauseMcuSimulation = useArduinoStore((s) => s.pauseMcuSimulation);
   const resumeMcuSimulation = useArduinoStore((s) => s.resumeMcuSimulation);
   const resetMcuSimulation = useArduinoStore((s) => s.resetMcuSimulation);
@@ -388,37 +391,50 @@ export const Toolbar: React.FC<{ simulationBlocked?: boolean }> = React.memo(({ 
             </button>
           </div>
         )}
-        {isSimulating && (
-          <span
-            className="cb-status-pill cb-status-pill--sim"
-            role="status"
-            aria-live="polite"
-          >
-            <ThreeNodeLoader decorative variant="sim" />
-            <span>{isSimPaused ? "Simulation paused." : "Simulation running."}</span>
-          </span>
-        )}
         <LoadingButton
           className={`cb-sim-btn ${isSimulating ? "running" : ""}`}
           loading={simulationPending}
             disabled={simulationBlocked && !isSimulating}
           loadingLabel="Running simulation…"
           loaderVariant="inverse"
+          aria-label={
+            isCompiling
+              ? isSimulating
+                ? "Stop simulation (compiling)"
+                : "Compiling code"
+              : isSimulating
+                ? isSimPaused
+                  ? "Stop simulation (paused)"
+                  : "Stop simulation (running)"
+                : "Start simulation"
+          }
           title={
               simulationBlocked && !isSimulating
                 ? "This project contains an unavailable board"
-                : isSimulating
-                  ? "Stop Simulation (Space)"
-                  : "Start Simulation (Space)"
+                : isCompiling
+                  ? "Compiling code…"
+                  : isSimulating
+                    ? "Stop Simulation (Space)"
+                    : "Start Simulation (Space)"
           }
           onClick={toggleSimulation}
         >
-          {isSimulating ? (
+          {isCompiling ? (
+            <ThreeNodeLoader decorative variant="inverse" width={22} height={10} />
+          ) : isSimulating ? (
             <Square size={12} fill="currentColor" strokeWidth={1.75} />
           ) : (
             <Play size={13} fill="#4ade80" color="#4ade80" strokeWidth={1.75} />
           )}
-          <span>{isSimulating ? "Stop Simulation" : "Start Simulation"}</span>
+          <span>
+            {isCompiling
+              ? "Compiling…"
+              : isSimulating
+                ? isSimPaused
+                  ? "Paused"
+                  : "Running"
+                : "Start Simulation"}
+          </span>
         </LoadingButton>
       </div>
     </div>

@@ -2,24 +2,27 @@ import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { Modal } from "../ui/modal";
 import type { SketchFile } from "../../simulation/microcontrollers/arduino/sketch";
-import { COMMON_ARDUINO_LIBRARIES } from "../../simulation/microcontrollers/arduino/libraries";
+import { COMMON_ARDUINO_LIBRARIES, ESP32_ARDUINO_LIBRARY_NAMES, ESP32_ONLY_ARDUINO_LIBRARIES } from "../../simulation/microcontrollers/arduino/libraries";
 import { useArduinoStore } from "../../store/useArduinoStore";
 
 interface LibraryPickerProps {
   partId: string;
+  boardId?: string;
   libraries: string[];
   activeFile: SketchFile;
   onClose: () => void;
 }
 
-export function LibraryPicker({ partId, libraries, activeFile, onClose }: LibraryPickerProps) {
+export function LibraryPicker({ partId, boardId, libraries, activeFile, onClose }: LibraryPickerProps) {
   const updateFileContent = useArduinoStore((s) => s.updateFileContent);
   const addSketchLibrary = useArduinoStore((s) => s.addSketchLibrary);
   const [librarySearch, setLibrarySearch] = useState("");
   const [newLibraryName, setNewLibraryName] = useState("");
   const [newLibraryError, setNewLibraryError] = useState<string | null>(null);
   const query = librarySearch.trim().toLowerCase();
-  const filteredLibraries = COMMON_ARDUINO_LIBRARIES.filter((library) =>
+  const availableLibraries = boardId === "esp32-devkit-v1" ? [...COMMON_ARDUINO_LIBRARIES, ...ESP32_ONLY_ARDUINO_LIBRARIES] : COMMON_ARDUINO_LIBRARIES;
+  const filteredLibraries = availableLibraries.filter((library) =>
+    (boardId !== "esp32-devkit-v1" || ESP32_ARDUINO_LIBRARY_NAMES.has(library.name.toLowerCase())) &&
     `${library.name} ${library.description}`.toLowerCase().includes(query)
   );
 
@@ -73,6 +76,10 @@ export function LibraryPicker({ partId, libraries, activeFile, onClose }: Librar
         </div>
         <form className="cb-arduino-library-custom" onSubmit={(e) => {
           e.preventDefault();
+          if (boardId === "esp32-devkit-v1" && !ESP32_ARDUINO_LIBRARY_NAMES.has(newLibraryName.trim().toLowerCase())) {
+            setNewLibraryError("This library is not included in the ESP32 compiler image.");
+            return;
+          }
           if (!addSketchLibrary(partId, newLibraryName)) {
             setNewLibraryError("Enter a valid, not-yet-added library name.");
             return;

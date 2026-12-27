@@ -48,7 +48,7 @@ export type RemoteSandboxRequest =
       vcc: number;
       aref?: number;
       serialRxBytes?: number[];
-      spiLoopback?: boolean;
+      spiLoopbackBuses?: number[];
     }
   | {
       action: 'stepInstruction';
@@ -188,7 +188,7 @@ export function validateRemoteSandboxRequest(raw: unknown): RemoteSandboxRequest
               .slice(0, 4096),
           }
         : {}),
-      ...(typeof obj.spiLoopback === 'boolean' ? { spiLoopback: obj.spiLoopback } : {}),
+      ...(Array.isArray(obj.spiLoopbackBuses) ? { spiLoopbackBuses: obj.spiLoopbackBuses.filter((bus): bus is number => bus === 2 || bus === 3) } : {}),
     };
   }
 

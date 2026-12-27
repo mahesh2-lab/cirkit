@@ -10,6 +10,7 @@ import { removeUnlinkedAccountData } from "../lib/accountPrivacy";
 import { isSignupChallenge, matchesSignupCode, signupCodeIdentifier } from "../lib/auth-email";
 import { rateLimitSignup } from "../lib/apiSecurity";
 import { generateUsername } from "../lib/username";
+import { recordUserActivity } from "../lib/retention";
 import { providerAvatar } from "../lib/avatar";
 import { dicebearAvatar } from "../lib/avatar-server";
 
@@ -88,6 +89,9 @@ export const auth = betterAuth({
     }),
     after: createAuthMiddleware(async (context) => {
       const user = context.context.newSession?.user;
+      if (user) {
+        void recordUserActivity(user.id, context.path === "/sign-up/email" ? "signup" : "login");
+      }
       const emailLogin = context.path === "/sign-in/email";
       if (!user || (!emailLogin && !oauthPhotos.has(context.context))) return;
       const image = (emailLogin ? null : oauthPhotos.get(context.context)) || dicebearAvatar(user.email, context.context.secret);

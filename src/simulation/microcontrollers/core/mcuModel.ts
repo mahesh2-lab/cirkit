@@ -34,6 +34,10 @@ function isBoardPowered(
       const minExternalV = board.vcc >= 4.5 ? 6.0 : Math.max(1.8, board.vcc + 0.3);
       if (vVin >= minExternalV) return true;
     }
+    if (board.runtimeBackendId === 'esp32-wasm' && board.electrical.primaryVccPinId) {
+      const v3v3 = (nodeV[getNet(board.electrical.primaryVccPinId)] ?? 0) - (nodeV[getNet(primaryGndPin)] ?? 0);
+      return v3v3 >= 2.7;
+    }
   }
   return false;
 }
@@ -77,15 +81,24 @@ export function createMicrocontrollerMnaModel(
       const gndNet = getNet(primaryGnd);
       const powered = isBoardPowered(board, part, primaryGnd, nodeV, getNet);
 
+      const usbPowered = Boolean(part.properties.usbPowered ?? true);
+      const esp32External = board.runtimeBackendId === 'esp32-wasm' && !usbPowered;
+      const vin = esp32External ? (nodeV[getNet('vin')] ?? 0) - (nodeV[gndNet] ?? 0) : 0;
+      const external3v3 = esp32External && vin < 3.6;
       for (const rail of rails) {
         const railNet = getNet(rail.pinId);
-        if (powered) {
+        // An external input rail is not a second ideal voltage source.
+        if (powered && !(esp32External && (rail.pinId === 'vin' || (external3v3 && rail.pinId === primaryVccPin)))) {
           const g =
             rail.kind === 'reset'
               ? 1 / (rail.pullUpImpedanceOhms ?? 10_000)
               : 1 / Math.max(1e-4, rail.impedanceOhms);
-          addConductance(railNet, gndNet, g);
-          addCurrentSource(gndNet, railNet, rail.nominalVoltage * g);
+          if (board.runtimeBackendId === 'esp32-wasm' && rail.kind === 'reset') {
+            addConductance(railNet, getNet(primaryVccPin), g);
+          } else {
+            addConductance(railNet, gndNet, g);
+            addCurrentSource(gndNet, railNet, rail.nominalVoltage * g);
+          }
         } else {
           addConductance(railNet, gndNet, gHiZ);
         }
@@ -105,8 +118,12 @@ export function createMicrocontrollerMnaModel(
         if (!st || st.mode === 'input' || st.mode === 'analog' || st.mode === 'disconnected') {
           addConductance(pinNet, gndNet, gHiZ);
         } else if (st.mode === 'input_pullup') {
-          addConductance(pinNet, gndNet, gPullUp);
-          addCurrentSource(gndNet, pinNet, elec.logicHighV * gPullUp);
+          if (board.runtimeBackendId === 'esp32-wasm') {
+            addConductance(pinNet, getNet(primaryVccPin), gPullUp);
+          } else {
+            addConductance(pinNet, gndNet, gPullUp);
+            addCurrentSource(gndNet, pinNet, elec.logicHighV * gPullUp);
+          }
         } else if (st.mode === 'input_pulldown') {
           addConductance(pinNet, gndNet, gPullDown);
         } else if (st.mode === 'output_high') {
@@ -162,7 +179,7 @@ export function createMicrocontrollerMnaModel(
               );
             }
           } else if (st.mode === 'input_pullup') {
-            currents[pin.pinId] = (elec.logicHighV - vRel) * gPullUp;
+            currents[pin.pinId] = ((board.runtimeBackendId === "esp32-wasm" ? (pinVoltages[primaryVccPin] ?? vGnd) - vGnd : elec.logicHighV) - vRel) * gPullUp;
           } else if (st.mode === 'input_pulldown') {
             currents[pin.pinId] = -vRel * gPullDown;
           } else {
@@ -174,7 +191,9 @@ export function createMicrocontrollerMnaModel(
       }
 
       const vPrimaryRail = (pinVoltages[primaryVccPin] ?? vGnd) - vGnd;
-      const iPrimaryRail = powered
+      const external3v3 = board.runtimeBackendId === 'esp32-wasm' && !Boolean(part.properties.usbPowered ?? true) &&
+        (pinVoltages.vin ?? vGnd) - vGnd < 3.6;
+      const iPrimaryRail = powered && !external3v3
         ? Math.max(0, (primaryVccNominal - vPrimaryRail) * primaryVccG)
         : 0;
       currents[primaryVccPin] = iPrimaryRail;
@@ -210,7 +229,7 @@ export function createMicrocontrollerMnaModel(
         supplyVoltage: powered ? Math.max(0, vPrimaryRail) : 0,
         supplyCurrent: iPrimaryRail,
         supplyMode: powered ? 'CV' : 'OFF',
-        mcuPowered: powered,
+        mcuPowered: powered && (board.runtimeBackendId !== "esp32-wasm" || vPrimaryRail >= 2.7),
         mcuLedBrightness: powered ? mcuLedBrightness : 0,
         mcuTxActive: Boolean(powered && visual?.txActive),
         mcuRxActive: Boolean(powered && visual?.rxActive),

@@ -4,6 +4,7 @@ import { getCurrentSession } from "../../../../../utils/auth";
 import { rateLimit, rateLimitResponse } from "../../../../../lib/apiSecurity";
 import { InvalidProjectError, limitProjectName, serializeProject } from "../../../../../utils/storage";
 import { canRemix } from "../../../../../lib/projectLicensing";
+import { recordUserActivity } from "../../../../../lib/retention";
 
 export const dynamic = "force-dynamic";
 
@@ -39,6 +40,7 @@ export async function POST(_request: Request, { params }: RouteContext) {
       project: payload,
       provenance: { license: source.license, forkedFromId: source.forkedFromId ?? source.id, forkedFromOwnerName: attribution },
     });
+    void recordUserActivity(session.user.id, "remix");
     return NextResponse.json({ ok: true, project }, { status: 201 });
   } catch (error) {
     if (error instanceof InvalidProjectError) {

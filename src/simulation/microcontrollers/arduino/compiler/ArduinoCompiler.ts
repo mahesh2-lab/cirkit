@@ -22,6 +22,7 @@ import type {
   ToolchainTargetDefinition,
 } from '../../core/types';
 import { hashFirmwareInputs, type SketchFile } from '../sketch';
+import { validateEsp32MergedFirmware } from '../../esp32/validateEsp32Firmware';
 import { BUNDLED_ARDUINO_LIBRARY_NAMES } from '../libraries';
 import {
   parseCompilerDiagnostics,
@@ -454,7 +455,7 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
 
       const cliBin = await resolveArduinoCliBinary();
       for (const library of libraries) {
-        if (BUNDLED_ARDUINO_LIBRARY_NAMES.has(library.toLowerCase())) continue;
+        if (process.env.MCU_COMPILER_OFFLINE === "true" || BUNDLED_ARDUINO_LIBRARY_NAMES.has(library.toLowerCase())) continue;
         const install = await runProcessWithTimeout(
           cliBin,
           ['--config-file', cliConfigPath, 'lib', 'install', library],
@@ -482,6 +483,8 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
           };
         }
       }
+      const installedLibDir = process.env.MCU_COMPILER_OFFLINE === 'true' && process.env.ARDUINO_DIRECTORIES_USER
+        ? path.join(process.env.ARDUINO_DIRECTORIES_USER, 'libraries') : sandboxLibsDir;
       const args = [
         '--config-file',
         cliConfigPath,
@@ -494,7 +497,7 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
         '--jobs',
         '2',
         '--libraries',
-        sandboxLibsDir,
+        await fileExists(installedLibDir) ? installedLibDir : sandboxLibsDir,
         '--build-path',
         buildDir,
         '--output-dir',
@@ -620,8 +623,8 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
       const mergedEsp32Image = boardId === 'esp32-devkit-v1'
         ? await findEsp32MergedBinary(outDir, buildDir)
         : null;
-      const artifactPath = mergedEsp32Image ?? path.join(outDir, outFileName);
-      if (!(await fileExists(artifactPath))) {
+      const artifactPath = boardId === 'esp32-devkit-v1' ? mergedEsp32Image : path.join(outDir, outFileName);
+      if (!artifactPath || !(await fileExists(artifactPath))) {
         return {
           ok: false,
           boardId,
@@ -664,6 +667,18 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
       } else {
         const bin = await fs.readFile(/* turbopackIgnore: true */ artifactPath);
         validateCompiledBinaryFormat(outputFormat, bin);
+        if (boardId === 'esp32-devkit-v1') {
+          try {
+            validateEsp32MergedFirmware(bin);
+          } catch (error) {
+            const message = error instanceof Error ? error.message : String(error);
+            return {
+              ok: false, boardId, toolchainId, fqbn, artifact: null, hex: null,
+              stdout: compilerOut, stderr: message, durationMs,
+              diagnostics: [{ file: primaryIno.name, line: 1, column: 1, severity: 'error', message }],
+            };
+          }
+        }
         payload = bin.toString('base64');
         encoding = 'base64';
       }

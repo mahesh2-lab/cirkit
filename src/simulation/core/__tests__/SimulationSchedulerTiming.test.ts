@@ -51,6 +51,14 @@ describe('SimulationScheduler timing helpers', () => {
     expect(applied).toEqual([3, 2, 5]);
   });
 
+  it('completes a 12 million cycle ESP32 frame without exhausting partial retries', async () => {
+    let total = 0;
+    await executeCycleBudget(12_000_000, async (requested) => slice(requested), (result) => {
+      total += result.cyclesExecuted;
+    });
+    expect(total).toBe(12_000_000);
+  });
+
   it('stops retrying when a runtime reports no cycle progress', async () => {
     await expect(
       executeCycleBudget(4, async () => slice(0), () => undefined)

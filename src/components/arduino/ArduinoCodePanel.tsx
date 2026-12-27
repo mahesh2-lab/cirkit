@@ -466,6 +466,7 @@ export const ArduinoCodePanel: React.FC<{ disabledBoardIds: string[] }> = ({ dis
       {addingLibrary && resolvedPartId && activeFile && (
         <LibraryPicker
           key={resolvedPartId}
+          boardId={activeBoard?.id}
           partId={resolvedPartId}
           libraries={libraries}
           activeFile={activeFile}

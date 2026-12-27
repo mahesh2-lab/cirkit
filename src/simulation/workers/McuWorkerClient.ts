@@ -31,6 +31,7 @@ interface PendingCall {
 }
 
 const WORKER_INIT_TIMEOUT_MS = 8_000;
+const WORKER_REQUEST_TIMEOUT_MS = 15_000;
 
 /**
  * Execution session controller supporting both:
@@ -137,42 +138,25 @@ export class McuWorkerClient implements McuExecutionSession {
             this.rejectAllPending(err);
           };
 
-          const res = await new Promise<McuWorkerResponse>((resolve, reject) => {
-            const timeout = setTimeout(() => {
-              reject(
-                new Error(
-                  `MCU worker (${this.backendId}) did not initialize within ${WORKER_INIT_TIMEOUT_MS} ms.`
-                )
-              );
-            }, WORKER_INIT_TIMEOUT_MS);
-
-            void this.sendWorkerRequest({
-              type: 'init',
-              requestId: 0,
-              boardId: this.boardId,
-              wifiSimulation: this.wifiSimulation,
-            }).then(
-              (response) => {
-                clearTimeout(timeout);
-                resolve(response);
-              },
-              (error: unknown) => {
-                clearTimeout(timeout);
-                reject(error);
-              }
-            );
+          const res = await this.sendWorkerRequest({
+            type: 'init',
+            requestId: 0,
+            boardId: this.boardId,
+            wifiSimulation: this.wifiSimulation,
           });
           if (res.type === 'ack') {
             this.capabilities = res.capabilities ?? res.snapshot?.capabilities;
             return res.snapshot;
           }
           return undefined;
-        } catch {
+        } catch (error) {
           this.worker?.terminate();
           this.worker = null;
-          this.rejectAllPending(
-            new Error(`MCU worker (${this.backendId}) failed to initialize.`)
-          );
+          this.rejectAllPending(new Error(`MCU worker (${this.backendId}) failed to initialize.`));
+          if (this.backendId === "esp32-wasm") {
+            this.healthy = false;
+            throw error;
+          }
         }
       }
     }
@@ -245,7 +229,8 @@ export class McuWorkerClient implements McuExecutionSession {
       params.vcc,
       params.aref,
       params.i2cSlaveAddresses,
-      params.spiLoopback
+      params.spiLoopbackBuses,
+      params.esp32BusWiring
     );
     return rt.executeCycles(params.cycles);
   }
@@ -412,8 +397,22 @@ export class McuWorkerClient implements McuExecutionSession {
     const requestId = this.nextRequestId++;
     const payload = { ...req, requestId } as McuWorkerRequest;
     return new Promise((resolve, reject) => {
-      this.pending.set(requestId, { resolve, reject });
-      this.worker!.postMessage(payload);
+      const timer = setTimeout(() => {
+        this.healthy = false;
+        this.worker?.terminate();
+        this.worker = null;
+        this.rejectAllPending(new Error(`MCU worker (${this.backendId}) timed out during ${req.type}.`));
+      }, req.type === 'init' ? WORKER_INIT_TIMEOUT_MS : WORKER_REQUEST_TIMEOUT_MS);
+      this.pending.set(requestId, {
+        resolve: (result) => { clearTimeout(timer); resolve(result); },
+        reject: (error) => { clearTimeout(timer); reject(error); },
+      });
+      try {
+        this.worker!.postMessage(payload);
+      } catch (error) {
+        this.pending.get(requestId)?.reject(error instanceof Error ? error : new Error(String(error)));
+        this.pending.delete(requestId);
+      }
     });
   }
 

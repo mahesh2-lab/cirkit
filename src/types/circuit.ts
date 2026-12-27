@@ -139,6 +139,12 @@ export interface ComponentSimOutput {
   /** Text currently held by a simulated 16×2 I²C character LCD. */
   lcdLines?: [string, string];
   lcdBacklight?: boolean;
+  /** Framebuffer & state currently held by a simulated SSD1306 128×64 I²C OLED. */
+  oledBuffer?: Uint8Array;
+  oledDisplayOn?: boolean;
+  oledInverted?: boolean;
+  oledEntireOn?: boolean;
+  oledVersion?: number;
   /** Digital logic gate pin states when simulating */
   logicInputs?: Record<string, boolean>;
   logicOutput?: boolean;

@@ -92,6 +92,20 @@ describe('MNA DC Circuit Solver (devices.json registry)', () => {
     expect(separated['r:2']).not.toBe(separated['s:vcc']);
   });
 
+  it('powers the ESP32 from external 3V3 without backfeeding VIN', () => {
+    const parts = [
+      { ...part('ps', 'power-supply', { voltage: 3.1, currentLimit: 1, on: true }), x: 300 },
+      part('esp', 'esp32-devkit-v1', { usbPowered: false }),
+    ];
+    const result = solveCircuit('ESP32 supply', parts, [
+      wire('v', 'ps', 'pos', 'esp', '3v3'),
+      wire('g', 'ps', 'neg', 'esp', 'gnd1'),
+    ], deviceMap);
+    expect(result.componentOutputs.esp.mcuPowered).toBe(true);
+    expect(result.componentOutputs.esp.pinVoltages['3v3']).toBeCloseTo(3.1, 1);
+    expect(result.componentOutputs.esp.pinVoltages.vin).toBeCloseTo(0, 1);
+  });
+
   it('maps every model in devices.json to a SIMULATION_MODELS handler', () => {
     for (const device of registry.devices) {
       expect(SIMULATION_MODELS[device.model]).toBeDefined();

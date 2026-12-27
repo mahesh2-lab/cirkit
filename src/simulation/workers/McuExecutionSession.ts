@@ -1,5 +1,6 @@
 import type {
   ExecutionMode,
+  Esp32BusWiring,
   FirmwareArtifact,
   McuExecutionSliceResult,
   McuRuntimeDiagnostics,
@@ -15,7 +16,8 @@ export interface McuSliceStepParams {
   aref?: number;
   serialRxBytes?: number[];
   i2cSlaveAddresses?: number[];
-  spiLoopback?: boolean;
+  spiLoopbackBuses?: number[];
+  esp32BusWiring?: Esp32BusWiring;
 }
 
 export interface McuWifiSimulationConfig {

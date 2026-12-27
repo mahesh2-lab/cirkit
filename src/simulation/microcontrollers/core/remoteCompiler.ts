@@ -34,7 +34,7 @@ export async function compileRemotely(
       body: JSON.stringify(request),
       redirect: "error",
       cache: "no-store",
-      signal: AbortSignal.timeout(125_000),
+      signal: AbortSignal.timeout(request.toolchainId === 'arduino-cli-esp32' ? 330_000 : 125_000),
     });
   } catch {
     throw new ToolchainValidationError("Isolated compiler is unavailable. Please try again.", 503);

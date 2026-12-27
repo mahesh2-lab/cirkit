@@ -102,6 +102,8 @@ export interface EspSpiRequest {
   chipSelectSlot: number;
   write: number[];
   readLength: number;
+  dataPins?: number[];
+  threeWire?: boolean;
 }
 
 export interface EspPwmState {
@@ -118,18 +120,22 @@ export interface EspCosimMessages {
     sdaGpio: number,
     pwmGpios?: readonly number[],
     spiChipSelectGpios?: readonly number[],
+    uartPins?: { tx: number; rx: number },
   ): Uint8Array;
   analogDrive(gpio: number, millivolts: number, timeNs: bigint): Uint8Array;
   decodeFrame(frame: Uint8Array): { topic: string; payload: Uint8Array } | null;
+  registrationError(payload: Uint8Array): string | null;
   decodeI2cRequest(payload: Uint8Array): EspI2cRequest | null;
-  i2cReply(correlationId: bigint, readLength: number, timeNs: bigint, acknowledged?: boolean): Uint8Array;
+  i2cReply(correlationId: bigint, readLength: number, timeNs: bigint, acknowledged?: boolean, portValue?: number): Uint8Array;
   decodeSpiRequest(payload: Uint8Array): EspSpiRequest | null;
   spiReply(correlationId: bigint, readBytes: readonly number[], timeNs: bigint, acknowledged?: boolean): Uint8Array;
   decodePwmState(payload: Uint8Array): EspPwmState | null;
+  decodeUartTx(payload: Uint8Array): number[] | null;
+  uartRx(bytes: number[], timeNs: bigint): Uint8Array;
 }
 
 export const espCosimMessages: EspCosimMessages = {
-  registration(addresses, analogGpios, sclGpio, sdaGpio, pwmGpios = [], spiChipSelectGpios = []) {
+  registration(addresses, analogGpios, sclGpio, sdaGpio, pwmGpios = [], spiChipSelectGpios = [], uartPins) {
     const claims: number[][] = [];
     for (const address of addresses) {
       const i2c = [
@@ -152,6 +158,7 @@ export const espCosimMessages: EspCosimMessages = {
       // controller's configured chip-select pad.
       claims.push(fieldBytes(3, fieldVarint(1, gpio)));
     }
+    if (uartPins) claims.push(fieldBytes(4, [...fieldVarint(1, uartPins.tx), ...fieldVarint(2, uartPins.rx)]));
     const register = [
       ...fieldVarint(1, 1), // PROTO_VERSION_CURRENT
       ...fieldString(2, 'cirkit'),
@@ -175,6 +182,15 @@ export const espCosimMessages: EspCosimMessages = {
     };
   },
 
+  registrationError(payload) {
+    const ack = nested(fields(payload), 5);
+    if (!ack) return null;
+    const status = fields(ack);
+    if (numeric(status, 5) === 1) return null;
+    const reason = nested(status, 6);
+    return reason ? new TextDecoder().decode(reason) : 'Registration refused';
+  },
+
   decodeI2cRequest(payload) {
     const envelope = fields(payload);
     const requestBytes = nested(envelope, 7); // EmulatorMessage.bus_request
@@ -193,13 +209,12 @@ export const espCosimMessages: EspCosimMessages = {
     };
   },
 
-  i2cReply(correlationId, readLength, timeNs, acknowledged = true) {
+  i2cReply(correlationId, readLength, timeNs, acknowledged = true, portValue = 0xff) {
     const reply = [
       ...fieldVarint(1, correlationId),
       ...fieldVarint(2, acknowledged ? 1 : 0), // ACK/NACK
-      // A registered but undriven target returns pulled-up bytes. A NACKed
-      // transaction has no target data to return.
-      ...(acknowledged && readLength > 0 ? fieldBytes(3, new Uint8Array(readLength).fill(0xff)) : []),
+      // PCF8574 port latch readback; initial state is pulled high.
+      ...(acknowledged && readLength > 0 ? fieldBytes(3, new Uint8Array(readLength).fill(portValue)) : []),
       ...fieldVarint(4, 1), // BUS_OP_I2C
     ];
     return wrapMessage(8, reply, timeNs); // EmulatorMessage.bus_reply
@@ -215,12 +230,25 @@ export const espCosimMessages: EspCosimMessages = {
     if (!spiBytes || typeof correlationId !== 'bigint') return null;
     const transfer = fields(spiBytes);
     const write = nested(transfer, 3);
+    const dataPins = transfer.filter((field) => field.number === 13).flatMap(({ value }) => {
+      if (typeof value === 'bigint') return [Number(value)];
+      if (!(value instanceof Uint8Array)) return [];
+      const pins: number[] = [];
+      for (let index = 0; index < value.length;) {
+        const decoded = decodeVarint(value, index);
+        pins.push(Number(decoded.value));
+        index = decoded.next;
+      }
+      return pins;
+    });
     return {
       correlationId,
       bus: numeric(transfer, 1) ?? 0,
       chipSelectSlot: numeric(transfer, 2) ?? 0,
       write: write ? Array.from(write) : [],
       readLength: numeric(transfer, 4) ?? 0,
+      ...(dataPins.length > 0 ? { dataPins } : {}),
+      ...(numeric(transfer, 14) ? { threeWire: true } : {}),
     };
   },
 
@@ -246,5 +274,15 @@ export const espCosimMessages: EspCosimMessages = {
       periodNs: numeric(state, 2) === undefined ? 0n : BigInt(numeric(state, 2)!),
       highNs: numeric(state, 3) === undefined ? 0n : BigInt(numeric(state, 3)!),
     };
+  },
+
+  decodeUartTx(payload) {
+    const tx = nested(fields(payload), 10);
+    const bytes = tx && nested(fields(tx), 2);
+    return bytes ? Array.from(bytes) : null;
+  },
+
+  uartRx(bytes, timeNs) {
+    return wrapMessage(11, fieldBytes(1, bytes), timeNs);
   },
 };

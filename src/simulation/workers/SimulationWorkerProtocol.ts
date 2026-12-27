@@ -1,5 +1,6 @@
 import type {
   FirmwareArtifact,
+  Esp32BusWiring,
   McuExecutionSliceResult,
   McuRuntimeDiagnostics,
   McuRuntimeSnapshot,
@@ -37,7 +38,8 @@ export type McuWorkerRequest =
       aref?: number;
       serialRxBytes?: number[];
       i2cSlaveAddresses?: number[];
-      spiLoopback?: boolean;
+      spiLoopbackBuses?: number[];
+      esp32BusWiring?: Esp32BusWiring;
     }
   | {
       type: 'stepInstruction';

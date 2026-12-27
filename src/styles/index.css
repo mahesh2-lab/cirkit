@@ -11430,3 +11430,46 @@ dialog.cb-arduino-library-backdrop::backdrop {
 .cb-login-social-btn:hover:not(:disabled) { background: #f6f6f7; }
 .cb-login-social-btn:disabled { opacity: .55; cursor: not-allowed; }
 .cb-login-social-btn:focus-visible { outline: 2px solid var(--login-primary); outline-offset: 2px; }
+
+.cb-toast {
+  position: fixed;
+  bottom: 20px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 1200;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: var(--radius-md, 6px);
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.14);
+  animation: cb-toast-in 160ms ease-out;
+}
+
+.cb-toast--success {
+  background: #18181b;
+  color: #ffffff;
+  border: 1px solid #27272a;
+}
+
+.cb-toast--warning {
+  background: #fef3c7;
+  color: #92400e;
+  border: 1px solid #fcd34d;
+}
+
+@keyframes cb-toast-in {
+  from {
+    opacity: 0;
+    transform: translate(-50%, 6px);
+  }
+  to {
+    opacity: 1;
+    transform: translate(-50%, 0);
+  }
+}

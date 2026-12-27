@@ -63,7 +63,10 @@ async function syncMissingBuiltInDevices(): Promise<void> {
     .map((pin) => `${pin.id}:${pin.x},${pin.y}`)
     .join(";");
   const esp32PropertySignature = JSON.stringify(esp32Seed?.properties ?? []);
-  const signature = `${builtInIds.join("\0")}\0${esp32PinSignature ?? ""}\0${esp32PropertySignature}`;
+  const buzzerSeed = validated.devices.find(
+    (device) => device.id === "piezo-buzzer"
+  );
+  const signature = `${builtInIds.join("\0")}\0${esp32PinSignature ?? ""}\0${esp32PropertySignature}\0${buzzerSeed?.name ?? ""}`;
   if (signature === lastSyncedBuiltInIds) return;
 
   const existing = await prisma.device.findMany({
@@ -140,6 +143,13 @@ async function syncMissingBuiltInDevices(): Promise<void> {
         },
       });
     }
+  }
+
+  if (buzzerSeed?.name) {
+    await prisma.device.updateMany({
+      where: { id: "piezo-buzzer", name: "Active Buzzer" },
+      data: { name: buzzerSeed.name },
+    });
   }
 
   lastSyncedBuiltInIds = signature;

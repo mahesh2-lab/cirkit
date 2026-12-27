@@ -30,7 +30,7 @@ export interface McuSolveContext {
 
 /**
  * Determines which pins on a microcontroller part are wired to at least one
- * external component pin in the compiled netlist.
+ * other pin (including a jumper on the same board) in the compiled netlist.
  */
 export function extractPinConnectivity(
   partId: string,
@@ -38,18 +38,14 @@ export function extractPinConnectivity(
   pinNetMap: Record<string, string>
 ): Record<string, boolean> {
   const connected: Record<string, boolean> = {};
-  const netHasExternalPin = new Map<string, boolean>();
-  const prefix = `${partId}:`;
-
-  for (const [k, net] of Object.entries(pinNetMap)) {
-    if (!k.startsWith(prefix)) {
-      netHasExternalPin.set(net, true);
-    }
+  const pinCounts = new Map<string, number>();
+  for (const net of Object.values(pinNetMap)) {
+    pinCounts.set(net, (pinCounts.get(net) ?? 0) + 1);
   }
 
   for (const pin of board.pins) {
     const net = pinNetMap[pinKey(partId, pin.pinId)];
-    connected[pin.pinId] = Boolean(net && netHasExternalPin.get(net));
+    connected[pin.pinId] = Boolean(net && (pinCounts.get(net) ?? 0) > 1);
   }
 
   return connected;
@@ -109,6 +105,7 @@ export function extractMcuInputVoltages(
   const resetPins = board.pins.filter((p) => p.capabilities.includes('reset'));
   const resetThreshold = Math.min(1.0, board.electrical.logicLowMaxV);
   const resetLow = Boolean(
+    (board.runtimeBackendId === 'esp32-wasm' && output?.mcuPowered === false) ||
     resetPins.some((pin) =>
       connectedPins[pin.pinId] &&
       (pinVoltages[pin.pinId] ?? vcc) < resetThreshold

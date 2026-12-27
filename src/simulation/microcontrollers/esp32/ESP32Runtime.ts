@@ -1,6 +1,7 @@
 import { runtimeBackendRegistry } from '../core/RuntimeBackendRegistry';
 import type {
   BoardDefinition,
+  Esp32BusWiring,
   FirmwareArtifact,
   McuExecutionSliceResult,
   McuPinElectricalState,
@@ -13,12 +14,17 @@ import type {
 } from '../core/types';
 import type { WasmEmulator } from './vendor/esp_emu.js';
 import { espCosimMessages } from './esp32Cosim';
+import { validateEsp32MergedFirmware } from './validateEsp32Firmware';
 
 const MAX_CYCLES_PER_SLICE = 2_000_000;
 const WIFI_SSID = 'myssid';
 const WIFI_PASSWORD = '';
 const OUTPUT_OHMS = 40;
 const INPUT_OHMS = 1e8;
+// ESP32 IO_MUX pad offsets (Arduino ESP32 core soc/io_mux_reg.h).
+const IO_MUX_OFFSETS = [0x44, 0x88, 0x40, 0x84, 0x48, 0x6c, 0x60, 0x64, 0x68, 0x54, 0x58, 0x5c,
+  0x34, 0x38, 0x30, 0x3c, 0x4c, 0x50, 0x70, 0x74, 0x78, 0x7c, 0x80, 0x8c, 0x90, 0x24, 0x28, 0x2c,
+  0, 0, 0, 0, 0x1c, 0x20];
 const COSIM_PEER = 'cirkit';
 const MAX_COSIM_MESSAGES_PER_SLICE = 256;
 
@@ -36,18 +42,19 @@ export const ESP32_RUNTIME_CAPABILITIES: RuntimeCapabilities = {
     // ADC inputs, PWM waveforms and bus transactions use co-simulation.
     adc: 'emulated',
     pwm: 'emulated',
-    uart: 'emulated',
-    // The ESP emulator services I2C transactions and connected LCD targets.
-    i2c: 'emulated',
-    // Basic transfers and a wired MOSI/MISO loopback work; device-specific
-    // slave models are not yet available.
+    uart: 'partial', // UART0 console plus raw hardware UART on GPIO17/16.
+    // Powered LCD targets route by their wired pads, including both controllers.
+    i2c: 'partial',
+    // Wired MOSI/MISO loopback requires one selected hardware CS slot.
+    // Arduino ESP32's unused CS slots must be disabled; see compatibility docs.
+    // Device-specific slave models are not yet available.
     spi: 'partial',
     timers: 'emulated',
     interrupts: 'emulated',
     // Wi-Fi is an emulated AP; internet needs the external relay. The vendored
     // BLE controller API is not yet connected to simulated BLE peripherals.
     wifi: 'partial',
-    ble: 'partial',
+    ble: 'unsupported',
     // No analog DAC output or capacitive touch bridge is exposed to circuits.
     dac: 'unsupported',
     touch: 'unsupported',
@@ -77,13 +84,20 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
   private currentVcc: number;
   private externalVoltages: Record<string, number> = {};
   private externalConnected: Record<string, boolean> = {};
+  private releasedPins = new Set<string>();
   private pinStates: Record<string, McuPinElectricalState> = {};
   private lastError: string | null = null;
   private serialBaudRate = 115200;
   private i2cSlaveAddresses: number[] = [];
-  private spiLoopback = false;
+  private i2cPortValues = new Map<number, number>();
+  private i2cTargetValues = new Map<string, number>();
+  private esp32BusWiring?: Esp32BusWiring;
+  private i2cPeers = new Map<string, Esp32BusWiring['i2cTargets'][number]>();
+  private pendingUartTxBytes: number[] = [];
+  private spiLoopbackBuses: number[] = [];
+  private serialRxActive = false;
   private cosimRegistrationKey = '';
-  private pendingI2cWriteEvents: Array<{ address: number; bytes: number[] }> = [];
+  private pendingI2cWriteEvents: NonNullable<McuExecutionSliceResult['i2cWriteEvents']> = [];
   private pendingSpiTransferEvents: Array<{ bus: number; chipSelectSlot: number; write: number[]; readLength: number }> = [];
   private pwmByGpio: Record<number, { periodNs: bigint; highNs: bigint }> = {};
   private wifiConfig: NonNullable<BoardDefinition['wifiSimulation']>;
@@ -134,26 +148,36 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
       throw new Error('ESP32 browser emulator has not finished loading.');
     }
     this.emulator?.free();
+    this.emulator = null;
+    this.initialized = false;
+    this.firmwareLoaded = false;
+    this.paused = true;
     const emulator = new Emulator('esp32');
+    this.emulator = emulator;
     emulator.load_default_rom();
     emulator.set_wifi_config(this.wifiConfig.ssid, this.wifiConfig.password);
+    // Local NAT enables gateway/ICMP without granting host Internet access.
+    emulator.net_enable(true);
     // The emulator's built-in soft AP/DHCP works offline. Internet traffic is
     // bridged only when the user opts in and provides a running esp-emu-relay.
     if (this.wifiConfig.internetAccess && this.wifiConfig.relayUrl) {
       emulator.net_set_relay(this.wifiConfig.relayUrl);
     }
     emulator.cosim_attach(1_000);
-    this.emulator = emulator;
     this.initialized = true;
-    this.paused = true;
-    this.firmwareLoaded = false;
+    this.serialRxActive = false;
+    this.lastError = null;
     this.firmwareFormat = undefined;
-    this.pinStates = this.buildPinStates();
     this.cosimRegistrationKey = '';
+    this.i2cPeers.clear();
+    this.i2cTargetValues.clear();
+    this.pendingUartTxBytes = [];
     this.pendingI2cWriteEvents = [];
+    this.i2cPortValues.clear();
     this.pendingSpiTransferEvents = [];
     this.pwmByGpio = {};
     this.syncCosimRegistration();
+    this.pinStates = this.buildPinStates();
   }
 
   loadFirmware(firmware: FirmwareArtifact | string): void {
@@ -170,9 +194,15 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
 
     // Espressif's browser runner creates a fresh chip for each firmware load.
     // This also makes recompiling and reloading a sketch deterministic.
-    this.initialize();
+    if (typeof firmware !== 'string' && firmware.boardId !== this.boardId) {
+      throw new Error('Firmware targets a different microcontroller board.');
+    }
+    if (payload.length > Math.ceil(this.board.flashBytes / 3) * 4) {
+      throw new Error('ESP32 firmware exceeds the board flash capacity.');
+    }
     const bytes = decodeBase64(payload);
-    if (bytes.byteLength < 4) throw new Error('ESP32 firmware image is too small to be valid.');
+    validateEsp32MergedFirmware(bytes, this.board.flashBytes);
+    this.initialize();
     this.emulator!.load_firmware(bytes);
     this.firmwareLoaded = true;
     this.firmwareFormat = 'bin';
@@ -190,34 +220,47 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     vcc = this.board.vcc,
     _aref?: number,
     i2cSlaveAddresses: readonly number[] = [],
-    spiLoopback = false,
+    spiLoopbackBuses: number[] = [],
+    esp32BusWiring?: Esp32BusWiring,
   ): void {
+    for (const pin of this.board.pins) {
+      if (this.externalConnected[pin.pinId] && !connectedPins[pin.pinId]) this.releasedPins.add(pin.pinId);
+    }
     this.externalVoltages = { ...voltages };
     this.externalConnected = { ...connectedPins };
     this.currentVcc = vcc;
     this.i2cSlaveAddresses = [...new Set(i2cSlaveAddresses)].filter(
       (address) => Number.isInteger(address) && address >= 0 && address <= 0x7f,
     );
-    this.spiLoopback = spiLoopback;
+    for (const address of this.i2cPortValues.keys()) {
+      if (!this.i2cSlaveAddresses.includes(address)) this.i2cPortValues.delete(address);
+    }
+    this.spiLoopbackBuses = spiLoopbackBuses;
+    this.esp32BusWiring = esp32BusWiring;
     this.syncCosimRegistration();
+    if (esp32BusWiring?.uartRxBytes.length && this.emulator) {
+      this.emulator.cosim_push_inbound(COSIM_PEER, espCosimMessages.uartRx(esp32BusWiring.uartRxBytes, this.cosimTimeNs()));
+      this.emulator.cosim_service();
+    }
     this.driveAnalogInputs();
   }
 
   sendSerialBytes(bytes: readonly number[]): void {
     if (!this.emulator || this.disposed || bytes.length === 0) return;
     this.emulator.uart_input(new Uint8Array(bytes));
+    this.serialRxActive = true;
   }
 
   executeCycles(maxCycles: number): McuExecutionSliceResult {
     this.assertUsable();
     if (!this.emulator) this.initialize();
     const emulator = this.emulator!;
-    const startCycles = emulator.cycles();
+    let cyclesExecuted = 0;
     let output = '';
 
     if (this.firmwareLoaded && !this.paused) {
-      this.applyDigitalInputs();
       try {
+        this.applyDigitalInputs();
         this.pumpCosim();
         let remaining = Math.max(0, Math.min(MAX_CYCLES_PER_SLICE, Math.floor(maxCycles)));
         let safety = 0;
@@ -226,11 +269,16 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
           output += emulator.run_until(remaining);
           const progressed = Math.max(0, emulator.cycles() - before);
           remaining -= progressed;
+          cyclesExecuted += progressed;
           this.pumpCosim();
+          this.drainNetworkEvents();
           safety += 1;
           if (progressed === 0 && !emulator.cosim_awaiting_device()) break;
         }
-        if (emulator.needs_restart()) emulator.restart();
+        if (emulator.needs_restart()) {
+          this.pwmByGpio = {};
+          emulator.restart();
+        }
         if (emulator.faulted()) {
           this.lastError = emulator.fault_report() || 'ESP32 firmware faulted.';
           this.paused = true;
@@ -242,25 +290,38 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     }
 
     this.pinStates = this.buildPinStates();
+    const uart = emulator.read_memory(0x3ff40014, 16);
+    if (uart.length === 16) {
+      const registers = new DataView(uart.buffer, uart.byteOffset, uart.byteLength);
+      const divider = registers.getUint32(0, true);
+      const divisor = (divider & 0xfffff) + ((divider >>> 20) & 15) / 16;
+      const clock = registers.getUint32(12, true) & (1 << 27) ? 80_000_000 : 1_000_000;
+      if (divisor > 0) this.serialBaudRate = Math.round(clock / divisor);
+    }
     const serialTxBytes = output ? Array.from(new TextEncoder().encode(output)) : [];
     const i2cWriteEvents = this.pendingI2cWriteEvents;
     this.pendingI2cWriteEvents = [];
     const spiTransferEvents = this.pendingSpiTransferEvents;
     this.pendingSpiTransferEvents = [];
+    const uartTxBytes = this.pendingUartTxBytes;
+    this.pendingUartTxBytes = [];
     const led = this.pinStates[this.board.electrical.builtInLedPinId ?? 'd2'];
     const builtInLedDuty = led?.dutyCycle ?? (led?.mode === 'output_high' ? 1 : 0);
     const totalCycles = emulator.cycles();
+    const rxActive = this.serialRxActive;
+    this.serialRxActive = false;
 
     return {
-      cyclesExecuted: Math.max(0, totalCycles - startCycles),
+      cyclesExecuted,
       totalCycles,
       simTimeMs: emulator.emulated_us() / 1000,
       pinStates: { ...this.pinStates },
       serialTxBytes,
       i2cWriteEvents,
       spiTransferEvents,
+      uartTxBytes,
       txActive: serialTxBytes.length > 0,
-      rxActive: false,
+      rxActive,
       baudRate: this.serialBaudRate,
       builtInLedHigh: builtInLedDuty >= 0.5,
       builtInLedDuty,
@@ -278,6 +339,13 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
   resume(): void { if (!this.disposed) this.paused = false; }
   reset(): void {
     this.assertUsable();
+    this.pwmByGpio = {};
+    this.serialRxActive = false;
+    this.pendingI2cWriteEvents = [];
+    this.i2cPortValues.clear();
+    this.i2cTargetValues.clear();
+    this.pendingUartTxBytes = [];
+    this.pendingSpiTransferEvents = [];
     if (this.firmwareLoaded) this.emulator?.restart();
     else this.initialize();
     this.paused = false;
@@ -327,7 +395,7 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
       sreg: 0,
       baudRate: this.serialBaudRate,
       floatingInputPins: this.board.pins
-        .filter((pin) => pin.gpioNumber !== undefined && !this.externalConnected[pin.pinId])
+        .filter((pin) => this.pinStates[pin.pinId]?.floating)
         .map((pin) => pin.pinId),
       adcVoltages: Object.fromEntries(
         this.board.pins
@@ -338,15 +406,47 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     };
   }
 
-  private applyDigitalInputs(): void {
-    const state = this.emulator!.gpio_state();
+  private readPullModes(): Map<number, 'input_pullup' | 'input_pulldown'> {
+    const modes = new Map<number, 'input_pullup' | 'input_pulldown'>();
+    const mux = this.emulator?.read_memory(0x3ff49000, 0x94);
+    const rtc = this.emulator?.read_memory(0x3ff48484, 0x30);
+    if (!mux || mux.length !== 0x94) return modes;
+    const digital = new DataView(mux.buffer, mux.byteOffset, mux.byteLength);
+    const rtcIo = rtc?.length === 0x30 ? new DataView(rtc.buffer, rtc.byteOffset, rtc.byteLength) : null;
+    // RTC_IO pull-up bit offsets for DAC, crystal and touch pads.
+    const rtcPads: Record<number, [number, number]> = {
+      25: [0, 27], 26: [4, 27], 32: [8, 22], 33: [8, 27],
+      4: [16, 27], 0: [20, 27], 2: [24, 27], 15: [28, 27],
+      13: [32, 27], 12: [36, 27], 14: [40, 27], 27: [44, 27],
+    };
     for (const pin of this.board.pins) {
       const gpio = pin.gpioNumber;
-      if (gpio === undefined || !this.externalConnected[pin.pinId]) continue;
+      if (gpio === undefined || !IO_MUX_OFFSETS[gpio]) continue;
+      const value = digital.getUint32(IO_MUX_OFFSETS[gpio], true);
+      const pad = rtcPads[gpio];
+      const rtcPull = pad && rtcIo ? (rtcIo.getUint32(pad[0], true) >>> pad[1]) & 3 : 0;
+      if ((value & (1 << 8)) || (rtcPull & 1)) modes.set(gpio, 'input_pullup');
+      else if ((value & (1 << 7)) || (rtcPull & 2)) modes.set(gpio, 'input_pulldown');
+    }
+    return modes;
+  }
+
+  private applyDigitalInputs(): void {
+    const state = this.emulator!.gpio_state();
+    const mux = this.readPullModes();
+    for (const pin of this.board.pins) {
+      const gpio = pin.gpioNumber;
+      if (gpio === undefined) continue;
       const mask = 1 << (gpio & 31);
       const outputEnable = gpio < 32 ? state[2] : state[3];
       if ((outputEnable & mask) !== 0) continue;
-      this.emulator!.gpio_set_input(gpio, (this.externalVoltages[pin.pinId] ?? 0) >= this.board.electrical.logicHighMinV);
+      const pull = (mux.get(gpio) ?? "input");
+      if (this.externalConnected[pin.pinId]) {
+        this.emulator!.gpio_set_input(gpio, (this.externalVoltages[pin.pinId] ?? 0) >= this.board.electrical.logicHighMinV);
+      } else if (pull !== 'input' || this.releasedPins.has(pin.pinId)) {
+        this.emulator!.gpio_set_input(gpio, pull === 'input_pullup');
+      }
+      this.releasedPins.delete(pin.pinId);
     }
   }
 
@@ -373,6 +473,12 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     // data/clock lines; treating every connected SPI-capable pad as CS shifts
     // the emulator's chip-select slot mapping and causes transfers to miss.
     const defaultSelectGpios = new Set([5, 15]);
+    const nets = Object.values(this.esp32BusWiring?.gpioNets ?? {});
+    if (new Set(nets).size < nets.length) {
+      // The hardware CS may be remapped. The actual data pads in SpiTransfer
+      // determine whether a physical jumper answers, not the selected CS pad.
+      return this.board.pins.flatMap((pin) => pin.gpioNumber !== undefined && pin.gpioNumber < 34 ? [pin.gpioNumber] : []);
+    }
     return this.board.pins
       .filter((pin) => pin.gpioNumber !== undefined && defaultSelectGpios.has(pin.gpioNumber))
       .map((pin) => pin.gpioNumber!)
@@ -384,19 +490,55 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     const emulator = this.emulator;
     const i2c = this.getI2cGpios();
     if (!emulator || !i2c) return;
-    const addresses = [...this.i2cSlaveAddresses].sort((a, b) => a - b);
+    const wiring = this.esp32BusWiring;
+    // The vendor falls back to a built-in test EEPROM on an unclaimed I2C
+    // port. Claim its address on the default pads and NACK it if no real part is there.
+    const addresses = wiring
+      ? (wiring.i2cTargets.some((target) => target.scl === i2c.scl && target.sda === i2c.sda) ? [] : [0x50])
+      : [...this.i2cSlaveAddresses].sort((a, b) => a - b);
     const pwmGpios = this.getPwmGpios();
     const spiChipSelectGpios = this.getConnectedSpiChipSelectGpios();
-    const key = `${addresses.join(',')}|${this.getAnalogGpios().join(',')}|${pwmGpios.join(',')}|${spiChipSelectGpios.join(',')}`;
+    const targets = wiring?.i2cTargets ?? [];
+    const key = `${addresses.join(',')}|${this.getAnalogGpios().join(',')}|${pwmGpios.join(',')}|${spiChipSelectGpios.join(',')}|${JSON.stringify(targets)}|${Boolean(wiring)}`;
     if (key === this.cosimRegistrationKey) return;
     if (this.cosimRegistrationKey) emulator.cosim_unplug(COSIM_PEER);
+    for (const peer of this.i2cPeers.keys()) emulator.cosim_unplug(peer);
+    this.i2cPeers.clear();
+    for (const id of this.i2cTargetValues.keys()) {
+      if (!targets.some((target) => target.partId === id)) this.i2cTargetValues.delete(id);
+    }
     this.cosimRegistrationKey = key;
     emulator.cosim_push_inbound(
       COSIM_PEER,
-      espCosimMessages.registration(addresses, this.getAnalogGpios(), i2c.scl, i2c.sda, pwmGpios, spiChipSelectGpios),
+      espCosimMessages.registration(addresses, this.getAnalogGpios(), i2c.scl, i2c.sda, pwmGpios, spiChipSelectGpios, wiring ? { tx: 17, rx: 16 } : undefined),
     );
+    for (const [index, target] of targets.entries()) {
+      const peer = `${COSIM_PEER}-i2c-${index}`;
+      this.i2cPeers.set(peer, target);
+      emulator.cosim_push_inbound(peer, espCosimMessages.registration([target.address], [], target.scl, target.sda));
+    }
     emulator.cosim_service();
     this.pumpCosim();
+  }
+
+  private cosimTimeNs(): bigint {
+    return BigInt(Math.max(0, Math.floor(this.emulator?.emulated_us() ?? 0))) * 1_000n;
+  }
+
+  private drainNetworkEvents(): void {
+    const emulator = this.emulator!;
+    const events = emulator.net_event_drain();
+    if (this.wifiConfig.internetAccess) return; // The relay owns external flows.
+    const view = new DataView(events.buffer, events.byteOffset, events.byteLength);
+    for (let offset = 0; offset + 5 <= events.length;) {
+      const length = view.getUint32(offset, true);
+      const end = offset + 4 + length;
+      if (!length || end > events.length) throw new Error('Malformed ESP32 network event.');
+      // Without the opted-in relay, explicitly refuse outgoing TCP connections
+      // rather than accumulating indefinitely buffered firmware traffic.
+      if (events[offset + 4] === 1 && length >= 5) emulator.net_tcp_opened(view.getUint32(offset + 5, true), false);
+      offset = end;
+    }
   }
 
   private driveAnalogInputs(): void {
@@ -406,9 +548,9 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     for (const pin of this.board.pins) {
       if (
         pin.gpioNumber === undefined || !pin.capabilities.includes('analog') ||
-        !this.externalConnected[pin.pinId]
+        (!this.externalConnected[pin.pinId] && !this.releasedPins.has(pin.pinId))
       ) continue;
-      const millivolts = Math.round(Math.max(0, Math.min(this.currentVcc, this.externalVoltages[pin.pinId] ?? 0)) * 1000);
+      const millivolts = Math.round(Math.max(0, Math.min(this.currentVcc, this.externalConnected[pin.pinId] ? (this.externalVoltages[pin.pinId] ?? 0) : 0)) * 1000);
       emulator.cosim_push_inbound(
         COSIM_PEER,
         espCosimMessages.analogDrive(pin.gpioNumber, millivolts, timeNs),
@@ -428,17 +570,29 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
       if (!decoded) continue;
       // The emulator also emits broadcast lifecycle messages; only consume
       // requests addressed to Cirkit's virtual hardware bridge.
-      if (decoded.topic !== `@${COSIM_PEER}`) continue;
+      const peer = decoded.topic.slice(1);
+      if (decoded.topic[0] !== '@' || (peer !== COSIM_PEER && !this.i2cPeers.has(peer))) continue;
+      const registrationError = espCosimMessages.registrationError(decoded.payload);
+      if (registrationError) throw new Error(`ESP32 co-simulation (${peer}): ${registrationError}`);
+      const uart = espCosimMessages.decodeUartTx(decoded.payload);
+      if (uart) {
+        this.pendingUartTxBytes.push(...uart);
+        continue;
+      }
       const request = espCosimMessages.decodeI2cRequest(decoded.payload);
       if (request) {
-        const acknowledged = this.i2cSlaveAddresses.includes(request.address);
-        if (request.write.length > 0) {
-          this.pendingI2cWriteEvents.push({ address: request.address, bytes: request.write });
+        if (request.readLength > 65_536) throw new Error("ESP32 I2C transfer exceeds limit.");
+        const target = this.i2cPeers.get(peer);
+        const acknowledged = target ? target.address === request.address : !this.esp32BusWiring && this.i2cSlaveAddresses.includes(request.address);
+        if (acknowledged && request.write.length > 0) {
+          this.pendingI2cWriteEvents.push({ address: request.address, bytes: request.write, ...(target ? { targetId: target.partId } : {}) });
+          if (target) this.i2cTargetValues.set(target.partId, request.write[request.write.length - 1]);
+          else this.i2cPortValues.set(request.address, request.write[request.write.length - 1]);
         }
-        const timeNs = BigInt(Math.max(0, Math.floor(emulator.emulated_us()))) * 1_000n;
+        const timeNs = this.cosimTimeNs();
         emulator.cosim_push_inbound(
-          COSIM_PEER,
-          espCosimMessages.i2cReply(request.correlationId, request.readLength, timeNs, acknowledged),
+          peer,
+          espCosimMessages.i2cReply(request.correlationId, request.readLength, timeNs, acknowledged, target ? this.i2cTargetValues.get(target.partId) : this.i2cPortValues.get(request.address)),
         );
         emulator.cosim_service();
         continue;
@@ -446,6 +600,7 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
 
       const spiRequest = espCosimMessages.decodeSpiRequest(decoded.payload);
       if (spiRequest) {
+        if (spiRequest.readLength > 65_536) throw new Error("ESP32 SPI transfer exceeds limit.");
         this.pendingSpiTransferEvents.push({
           bus: spiRequest.bus,
           chipSelectSlot: spiRequest.chipSelectSlot,
@@ -453,9 +608,13 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
           readLength: spiRequest.readLength,
         });
         const timeNs = BigInt(Math.max(0, Math.floor(emulator.emulated_us()))) * 1_000n;
-        const acknowledged = this.spiLoopback;
+        const [mosi, miso] = spiRequest.dataPins ?? [];
+        const gpioNets = this.esp32BusWiring?.gpioNets;
+        const acknowledged = gpioNets && mosi !== undefined && miso !== undefined
+          ? Boolean(!spiRequest.threeWire && spiRequest.dataPins?.length === 2 && mosi !== miso && gpioNets[mosi] && gpioNets[mosi] === gpioNets[miso])
+          : this.spiLoopbackBuses.includes(spiRequest.bus);
         const response = Array.from({ length: spiRequest.readLength }, (_, index) =>
-          this.spiLoopback ? (spiRequest.write[index] ?? 0xff) : 0xff,
+          acknowledged ? (spiRequest.write[index] ?? 0xff) : 0xff,
         );
         // The co-simulation bus expects a reply even for write-only transfers;
         // omitting it leaves firmware blocked awaiting the virtual SPI target.
@@ -468,7 +627,10 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
       }
 
       const pwm = espCosimMessages.decodePwmState(decoded.payload);
-      if (pwm) this.pwmByGpio[pwm.gpio] = { periodNs: pwm.periodNs, highNs: pwm.highNs };
+      if (pwm) {
+        if (pwm.periodNs === 0n) delete this.pwmByGpio[pwm.gpio];
+        else this.pwmByGpio[pwm.gpio] = { periodNs: pwm.periodNs, highNs: pwm.highNs };
+      }
     }
   }
 
@@ -497,6 +659,7 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
 
   private buildPinStates(): Record<string, McuPinElectricalState> {
     const state = this.emulator?.gpio_state() ?? new Uint32Array(4);
+    const mux = this.readPullModes();
     const states: Record<string, McuPinElectricalState> = {};
     for (const pin of this.board.pins) {
       const gpio = pin.gpioNumber;
@@ -504,22 +667,23 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
         const mask = 1 << (gpio & 31);
         const output = gpio < 32 ? state[0] : state[1];
         const enabled = gpio < 32 ? state[2] : state[3];
-        const isOutput = (enabled & mask) !== 0;
+        const isOutput = gpio < 34 && (enabled & mask) !== 0;
         const high = (output & mask) !== 0;
+        const pull = (mux.get(gpio) ?? "input");
         states[pin.pinId] = {
           pinId: pin.pinId,
-          mode: isOutput ? (high ? 'output_high' : 'output_low') : 'input',
+          mode: isOutput ? (high ? 'output_high' : 'output_low') : pull,
           drivenVoltage: isOutput && high ? this.currentVcc : 0,
           driverVoltageNominal: isOutput ? this.currentVcc : undefined,
           dutyCycle: isOutput && high ? 1 : 0,
-          impedanceOhms: isOutput ? OUTPUT_OHMS : INPUT_OHMS,
-          floating: !isOutput && !this.externalConnected[pin.pinId],
+          impedanceOhms: isOutput ? OUTPUT_OHMS : pull === "input" ? INPUT_OHMS : this.board.electrical.pullUpImpedanceOhms,
+          floating: !isOutput && pull === "input" && !this.externalConnected[pin.pinId],
           sampledHigh: !isOutput && this.externalConnected[pin.pinId]
             ? (this.externalVoltages[pin.pinId] ?? 0) >= this.board.electrical.logicHighMinV
-            : undefined,
+            : !isOutput && pull !== "input" ? pull === "input_pullup" : undefined,
         };
         const pwm = this.pwmByGpio[gpio];
-        if (pwm && pwm.periodNs > 0n) {
+        if (pwm && gpio < 34 && pwm.periodNs > 0n) {
           const dutyCycle = Math.max(0, Math.min(1, Number(pwm.highNs) / Number(pwm.periodNs)));
           states[pin.pinId] = {
             ...states[pin.pinId],

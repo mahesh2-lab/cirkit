@@ -36,15 +36,15 @@ export const ESP32_DEVKIT_V1_BOARD: BoardDefinition = {
   id:'esp32-devkit-v1', deviceId:'esp32-devkit-v1', name:'ESP32 DevKit V1 (38-pin)', mcu:'ESP32-WROOM-32',
   architecture:'xtensa-lx6', runtimeBackendId:'esp32-wasm', supportStatus:'experimental', fqbn:'esp32:esp32:esp32',
   clockHz:240_000_000, vcc:3.3, flashBytes:4_194_304, sramBytes:520_192, eepromBytes:0, adcResolutionBits:12,
-  adcReferenceV:3.3, defaultSerialBaud:115200, supportedFirmwareFormats:['elf','bin'],
+  adcReferenceV:3.3, defaultSerialBaud:115200, supportedFirmwareFormats:['bin'],
   toolchains:[{id:'arduino-cli-esp32',label:'Arduino C++ (ESP32)',framework:'arduino',targetId:'esp32:esp32:esp32',outputFormat:'bin',sourceExtensions:['.ino','.h','.hpp','.c','.cpp']}],
   availablePeripherals:{
-    gpio:'emulated', adc:'emulated', pwm:'emulated', uart:'emulated',
-    i2c:'emulated', spi:'partial', timers:'emulated', interrupts:'emulated',
-    wifi:'partial', ble:'partial', dac:'unsupported', touch:'unsupported',
+    gpio:'emulated', adc:'emulated', pwm:'emulated', uart:'partial',
+    i2c:'partial', spi:'partial', timers:'emulated', interrupts:'emulated',
+    wifi:'partial', ble:'unsupported', dac:'unsupported', touch:'unsupported',
   },
   wifiSimulation:{ssid:'Cirkit-ESP32',password:'',internetAccess:false,relayUrl:''},
-  electrical:{logicHighV:3.3,logicLowMaxV:0.825,logicHighMinV:2.475,outputImpedanceOhms:40,pullUpImpedanceOhms:45_000,pullDownImpedanceOhms:45_000,inputHiZImpedanceOhms:1e8,maxPinCurrentA:0.012,builtInLedPinId:'d2',primaryVccPinId:'3v3',groundPinIds:['gnd1','gnd2','gnd3'],powerRails:[{pinId:'3v3',nominalVoltage:3.3,impedanceOhms:0.2,kind:'power'},{pinId:'vin',nominalVoltage:5,impedanceOhms:0.2,kind:'power'}]},
+  electrical:{logicHighV:3.3,logicLowMaxV:0.825,logicHighMinV:2.475,outputImpedanceOhms:40,pullUpImpedanceOhms:45_000,pullDownImpedanceOhms:45_000,inputHiZImpedanceOhms:1e8,maxPinCurrentA:0.012,builtInLedPinId:'d2',primaryVccPinId:'3v3',groundPinIds:['gnd1','gnd2','gnd3'],powerRails:[{pinId:'3v3',nominalVoltage:3.3,impedanceOhms:0.2,kind:'power'},{pinId:'vin',nominalVoltage:5,impedanceOhms:0.2,kind:'power'},{pinId:'en',nominalVoltage:3.3,impedanceOhms:10_000,kind:'reset',pullUpImpedanceOhms:10_000}]},
   pins:ESP32_DEVKIT_V1_PINS,
 };
 

@@ -81,7 +81,8 @@ export function attachMcuWorkerHandler(): void {
             msg.vcc,
             msg.aref,
             msg.i2cSlaveAddresses,
-            msg.spiLoopback
+            msg.spiLoopbackBuses,
+            msg.esp32BusWiring
           );
           const result = runtime.executeCycles(msg.cycles);
           reply({ type: 'sliceResult', requestId: msg.requestId, result });

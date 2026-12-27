@@ -4,6 +4,7 @@ import { getCurrentSession } from '../../../utils/auth';
 import { getDisabledMcuBoardIds } from '../../../lib/mcuAvailability';
 import { acquireCompilerSlot, rateLimit, rateLimitResponse } from '../../../lib/apiSecurity';
 import { captureSentryException } from '../../../lib/sentry';
+import { recordUserActivity } from '../../../lib/retention';
 import { compilerRunnerConfig, compileRemotely } from './remoteCompiler';
 import '../boards';
 import {
@@ -50,6 +51,7 @@ export async function handleFirmwareCompilePost(
         libraries,
       };
       const result = await compileRemotely(config, compilation, target.outputFormat);
+      void recordUserActivity(session.user.id, 'compile');
 
       return NextResponse.json(result, {
         status: 200,

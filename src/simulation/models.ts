@@ -817,6 +817,20 @@ const i2cLcdModel: DeviceSimulationModel = {
   }),
 };
 
+const ssd1306OledModel: DeviceSimulationModel = {
+  stamp: ({ getNet, addConductance }) => {
+    // Typical ~15-20mA OLED load at 3.3V, with very high-impedance I²C inputs.
+    addConductance(getNet('vcc'), getNet('gnd'), 1 / 220);
+    addConductance(getNet('sda'), getNet('gnd'), 1e-9);
+    addConductance(getNet('scl'), getNet('gnd'), 1e-9);
+  },
+  finalizeOutput: ({ pinVoltages }) => ({
+    currents: {},
+    meterValue: Math.max(0, (pinVoltages.vcc ?? 0) - (pinVoltages.gnd ?? 0)),
+    meterUnit: 'V',
+  }),
+};
+
 const switchModel: DeviceSimulationModel = {
   stamp: ({ part, device, getNet, addConductance }) => {
     const p1 = device.pins[0]?.id ?? '1';
@@ -1530,6 +1544,7 @@ export const SIMULATION_MODELS: Record<string, DeviceSimulationModel> = {
   soundSensorModule: soundSensorModuleModel,
   piezoBuzzer: piezoBuzzerModel,
   i2cLcd16x2: i2cLcdModel,
+  ssd1306Oled: ssd1306OledModel,
   switch: switchModel,
   pushButton: pushButtonModel,
   keypad4x4: keypad4x4Model,

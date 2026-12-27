@@ -4,6 +4,9 @@ export class WasmEmulator {
   load_default_rom(): void;
   load_firmware(data: Uint8Array): void;
   set_wifi_config(ssid: string, password: string): void;
+  net_enable(on: boolean): void;
+  net_event_drain(): Uint8Array;
+  net_tcp_opened(id: number, ok: boolean): void;
   net_set_relay(url: string): void;
   net_relay_state(): unknown;
   cosim_attach(quantumUs: number): void;
@@ -20,6 +23,7 @@ export class WasmEmulator {
   pc(): number;
   gpio_set_input(pin: number, high: boolean): void;
   gpio_state(): Uint32Array;
+  read_memory(address: number, length: number): Uint8Array;
   uart_input(data: Uint8Array): void;
   needs_restart(): boolean;
   restart(): void;
@@ -27,5 +31,5 @@ export class WasmEmulator {
   fault_report(): string;
 }
 
-declare function init(input?: RequestInfo | URL): Promise<WebAssembly.Exports>;
+declare function init(input?: RequestInfo | URL | { module_or_path: BufferSource }): Promise<WebAssembly.Exports>;
 export default init;

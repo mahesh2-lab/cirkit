@@ -26,6 +26,22 @@ export const COMMON_ARDUINO_LIBRARIES: readonly ArduinoLibraryEntry[] = [
   { name: 'Adafruit GFX Library', include: 'Adafruit_GFX.h', description: 'Graphics primitives for supported displays.' },
 ];
 
+// ESP32 image inventory (Dockerfile.dev-esp32), plus its built-in Arduino core libraries.
+export const ESP32_ONLY_ARDUINO_LIBRARIES: readonly ArduinoLibraryEntry[] = [
+  { name: 'WiFi', include: 'WiFi.h', description: 'Connect to the simulated access point.', bundled: true },
+  { name: 'HTTPClient', include: 'HTTPClient.h', description: 'Send HTTP requests via the configured relay.', bundled: true },
+  { name: 'Preferences', include: 'Preferences.h', description: 'Use ESP32 nonvolatile settings (persistence not independently verified).', bundled: true },
+  { name: 'ESP32Servo', include: 'ESP32Servo.h', description: 'Drive servos with ESP32 PWM.' },
+  { name: 'EspSoftwareSerial', include: 'SoftwareSerial.h', description: 'Software UART on ESP32; circuit timing support is limited.' },
+];
+
+export const ESP32_ARDUINO_LIBRARY_NAMES = new Set([
+  'EEPROM', 'Wire', 'SD', 'SPI', 'WiFi', 'HTTPClient', 'Preferences',
+  'Adafruit LiquidCrystal', 'IRremote', 'LiquidCrystal I2C', 'LiquidCrystal',
+  'Keypad', 'Adafruit NeoPixel', 'OneWire', 'DHT sensor library', 'Adafruit GFX Library',
+  'Stepper', 'EspSoftwareSerial', 'ESP32Servo',
+].map((name) => name.toLowerCase()));
+
 export const BUNDLED_ARDUINO_LIBRARY_NAMES = new Set(
   COMMON_ARDUINO_LIBRARIES.filter((library) => library.bundled).map((library) => library.name.toLowerCase())
 );

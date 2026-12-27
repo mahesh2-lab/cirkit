@@ -102,7 +102,7 @@ export function renderSensorArt(ctx: DeviceArtContext): RenderedDeviceArt {
           <path d="M22-28H28" stroke="#f2f2f2" strokeWidth="0.9" fill="none" />
           {voltage > 1 && <path d="M44-55q8 5 0 10M48-63q14 13 0 26" fill="none" stroke="#d9a33d" strokeWidth="2" strokeLinecap="round" />}
           <rect x="-45" y="-100" width="90" height="104" fill="transparent" role={interactive ? 'img' : undefined}
-            aria-label={interactive ? `Piezo buzzer ${voltage > 1 ? 'powered' : 'off'}` : undefined} />
+            aria-label={interactive ? `Passive buzzer ${voltage > 1 ? 'driven' : 'off'}` : undefined} />
         </g>
       ),
     };

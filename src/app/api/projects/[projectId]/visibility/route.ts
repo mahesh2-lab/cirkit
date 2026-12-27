@@ -5,6 +5,7 @@ import { readJsonRequestBody } from "../../../../../utils/requestBody";
 import { rateLimit, rateLimitResponse } from "../../../../../lib/apiSecurity";
 import { InvalidProjectError } from "../../../../../utils/storage";
 import { isProjectLicense } from "../../../../../lib/projectLicensing";
+import { recordUserActivity } from "../../../../../lib/retention";
 
 export const dynamic = "force-dynamic";
 
@@ -51,6 +52,9 @@ export async function PUT(request: Request, { params }: RouteContext) {
     });
     if (!project) {
       return NextResponse.json({ error: "Project not found." }, { status: 404 });
+    }
+    if (visibility === "PUBLIC") {
+      void recordUserActivity(session.user.id, "publish");
     }
     return NextResponse.json({ ok: true, project });
   } catch (error) {

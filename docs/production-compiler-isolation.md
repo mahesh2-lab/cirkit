@@ -66,10 +66,36 @@ The host runner must execute as a dedicated unprivileged Linux user with rootles
    docker compose -f docker-compose.prod.yml up -d --build
    ```
 
+## Optional ESP32 compiler
+
+Keep the default AVR-only deployment unless the ESP32 image has passed release verification.
+After building the base image under the same dedicated rootless Podman user, build the ESP32
+image using the pinned Arduino ESP32 3.3.12 core and preinstalled libraries:
+
+```sh
+podman build -f Dockerfile.dev-esp32 -t localhost/cirkit-compiler-job-esp32:1 .
+```
+
+Set `MCU_COMPILER_ESP32_IMAGE=localhost/cirkit-compiler-job-esp32:1` on the host runner
+and restart it. Set `ENABLE_ESP32=true` in the app only after a successful smoke test.
+The runner chooses the image using the validated toolchain identifier. ESP32 jobs get two CPUs,
+1536 MiB memory, 512 MiB temporary space and a 310-second container deadline.
+Windows Docker development can use the existing `scripts/dev-docker-compiler-runner.mjs` entry
+point with the same images (replace Podman with Docker when building); it binds loopback only.
+
+Run the real firmware acceptance test in a Linux environment with Arduino ESP32 3.3.12 installed:
+
+```sh
+CIRKIT_TEST_ESP32_FIRMWARE=true npm test -- src/simulation/microcontrollers/esp32/__tests__/esp32Wasm.test.ts
+```
+
+Run the isolated compiler HTTP smoke test with `CIRKIT_AUDIT_ESP32=true` as well.
+Until the firmware, browser and isolated Linux tests pass, ESP32 remains experimental.
+
 ## Limitations and release verification
 
-- The included job image supports AVR boards only. ESP32 and Pico beta flags remain; they need independently installed and tested isolated toolchains before enabling them in production.
-- Runtime library downloads are disabled. Only the baked AVR core and correctly preinstalled libraries work. Add reviewed, version-pinned libraries at image-build time instead of permitting arbitrary runtime downloads.
+- The base image supports AVR boards only. The optional ESP32 image is supplied separately; Pico still needs an independently installed and tested isolated toolchain.
+- Runtime library downloads are disabled. Only the baked board core and correctly preinstalled libraries work. Add reviewed, version-pinned libraries at image-build time instead of permitting arbitrary runtime downloads.
 - Limits: 2 active jobs, one active compilation per application account, 8 requests per minute per account, 768 MiB memory, one CPU, 96 processes, 256 MiB temporary workspace, and a 110-second container timeout. Application rate limits are in-memory per process; configure a shared rate limiter before scaling horizontally.
 - Test an ordinary AVR compile and compile failure, unauthorized runner requests (401), absent runner (503), job timeout/removal, memory limits, network denial, unsupported libraries, and no access to app environment/files. Verify no leaked containers with `podman ps -a`.
 - Verify API-origin checks through the deployed HTTPS domain and the browser editor. The baseline CSP blocks framing, objects, and cross-origin forms; a strict script/worker CSP needs a separate compatibility test for Next.js and Monaco.

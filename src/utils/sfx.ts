@@ -564,6 +564,9 @@ export function warmUpSfx(): void {
 
 export function setSfxEnabledState(enabled: boolean, persist = true): void {
   sfxEnabled = enabled;
+  if (!enabled) {
+    stopAllBuzzerAudio();
+  }
   if (persist) {
     writeStoredSfxEnabled(enabled);
   }
@@ -638,4 +641,116 @@ export function playSfx(id: SfxId): void {
       playBuffer(ctx, loaded, recipe);
     }
   });
+}
+
+// ---------------- Live Piezo Buzzer Audio Synthesis ----------------
+interface BuzzerVoice {
+  osc: OscillatorNode;
+  filter: BiquadFilterNode;
+  gain: GainNode;
+  stopTimer?: number;
+}
+
+const buzzerVoices = new Map<string, BuzzerVoice>();
+const DEFAULT_BUZZER_FREQ_HZ = 2048;
+
+export interface BuzzerAudioInput {
+  id: string;
+  voltage: number;
+  freqHz?: number;
+}
+
+function stopVoice(id: string, voice: BuzzerVoice): void {
+  if (voice.stopTimer !== undefined) {
+    window.clearTimeout(voice.stopTimer);
+  }
+  const ctx = audioCtx;
+  if (ctx) {
+    const now = ctx.currentTime;
+    try {
+      voice.gain.gain.cancelScheduledValues(now);
+      voice.gain.gain.setTargetAtTime(0, now, 0.008);
+    } catch {
+      // ignore if context closed
+    }
+  }
+  voice.stopTimer = window.setTimeout(() => {
+    try {
+      voice.osc.stop();
+      voice.osc.disconnect();
+      voice.filter.disconnect();
+      voice.gain.disconnect();
+    } catch {
+      // already stopped
+    }
+  }, 55);
+  buzzerVoices.delete(id);
+}
+
+export function stopAllBuzzerAudio(): void {
+  for (const [id, voice] of Array.from(buzzerVoices.entries())) {
+    stopVoice(id, voice);
+  }
+}
+
+export function syncBuzzerAudio(activeBuzzers: BuzzerAudioInput[]): void {
+  if (!sfxEnabled || activeBuzzers.length === 0) {
+    stopAllBuzzerAudio();
+    return;
+  }
+
+  const ctx = ensureAudioContext();
+  if (!ctx || !masterGain) return;
+  if (ctx.state === 'suspended') {
+    void ctx.resume().catch(() => {});
+  }
+
+  const activeIds = new Set<string>();
+  const now = ctx.currentTime;
+
+  for (const b of activeBuzzers) {
+    const absV = Math.abs(b.voltage);
+    if (absV <= 1) continue;
+    activeIds.add(b.id);
+
+    const freq =
+      typeof b.freqHz === 'number' && Number.isFinite(b.freqHz) && b.freqHz >= 20 && b.freqHz <= 16000
+        ? b.freqHz
+        : DEFAULT_BUZZER_FREQ_HZ;
+    const targetGain = Math.min(1, Math.max(0.2, absV / 5)) * 0.08;
+
+    const existing = buzzerVoices.get(b.id);
+    if (existing) {
+      existing.osc.frequency.setTargetAtTime(freq, now, 0.005);
+      existing.filter.frequency.setTargetAtTime(freq * 1.15, now, 0.005);
+      existing.gain.gain.setTargetAtTime(targetGain, now, 0.01);
+      continue;
+    }
+
+    const osc = ctx.createOscillator();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, now);
+
+    const filter = ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(freq * 1.15, now);
+    filter.Q.setValueAtTime(1.2, now);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, now);
+    gain.gain.setTargetAtTime(targetGain, now, 0.01);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(masterGain);
+    osc.start(now);
+
+    buzzerVoices.set(b.id, { osc, filter, gain });
+  }
+
+  for (const [id, voice] of Array.from(buzzerVoices.entries())) {
+    if (!activeIds.has(id)) {
+      stopVoice(id, voice);
+    }
+  }
 }

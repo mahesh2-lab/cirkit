@@ -5,9 +5,9 @@
 The AVR-only Docker image defaults to `ENABLE_ESP32=false` and `ENABLE_RP2040=false`.
 Both options remain visible in Beta features but cannot be selected while disabled.
 Existing projects retain their boards and sketches; simulation and compilation are
-blocked until the deployment supports the board. To enable a board, first install
-its matching compiler toolchain, then set its flag to `true` and recreate the
-container. Arduino AVR boards are unaffected.
+blocked until the deployment supports the board. To enable ESP32, configure the optional isolated ESP32 compiler image as described in
+[production compiler isolation](production-compiler-isolation.md), run the acceptance tests,
+then set its flag to `true` and recreate the container. Arduino AVR boards are unaffected.
 
 Status reviewed 2026-12-16 against the repository and the emulator maintainers' current documentation. “Experimental” and “Partial” mean a board is not complete by the end-to-end criteria in the Cirkit integration request.
 
@@ -23,7 +23,7 @@ Status reviewed 2026-12-16 against the repository and the emulator maintainers' 
 | Raspberry Pi Pico | Present | Arduino RP2040 target registered | `rp2040js` | GPIO, ADC, PWM, serial; other peripherals limited | Partial: RP2040 core 6.5.0 is installed in the ignored local cache and real UF2 firmware compiles and executes. A real-firmware Uno/Pico co-simulation currently exposes an unresolved GP15 function-select/output issue. `rp2040js` does not currently emulate writable SSI flash/filesystem behavior. |
 | Raspberry Pi Pico W | Not present | Not registered | No board registration | CYW43439 absent | Unsupported: wireless and board-specific integration have not been implemented. |
 | Raspberry Pi Pico 2 / RP2350 | Not present | Not registered | No RP2350 backend | Not present | Unsupported: do not load RP2350 firmware through the RP2040 runtime. |
-| ESP32 DevKit V1 | Added | Arduino ESP32 3.3.12 FQBN registered | Espressif `esp-emulator` in a browser worker | GPIO, ADC, PWM, UART, timers, interrupts, I²C LCD writes, SPI master loopback, configurable Wi-Fi soft AP and DHCP | Experimental: only the LCD I²C target and wired SPI loopback are modeled. BLE peers and DAC/touch electrical outputs are not integrated. Internet needs a reachable `esp-emu-relay` URL configured on the board. |
+| ESP32 DevKit V1 | Added | Arduino ESP32 3.3.12 FQBN registered | Espressif `esp-emulator` in a browser worker | GPIO, ADC, PWM, UART, timers, interrupts, I²C LCD write/port-latch readback, per-controller SPI master loopback, configurable Wi-Fi soft AP and DHCP | Experimental: only the LCD I²C target and wired SPI loopback are modeled. BLE peers and DAC/touch electrical outputs are not integrated. Internet needs a reachable `esp-emu-relay` URL configured on the board. |
 | ESP32-C3 DevKit | Not present | Not registered | No Cirkit backend | Not present | Not implemented. Same integration gap as above; RISC-V family must be validated independently. |
 | ESP32-S3 DevKit | Not present | Not registered | No Cirkit backend | Not present | Not implemented. Same integration gap as above; the Xtensa LX7 target needs independent validation. |
 | ESP32-C6 DevKit | Not present | Not registered | No Cirkit backend | Not present | Not implemented. Same integration gap as above; the dual-core/low-power architecture and peripherals need independent validation. |
@@ -40,7 +40,37 @@ Status reviewed 2026-12-16 against the repository and the emulator maintainers' 
 
 ## Environment blockers
 
-The local ignored `.mcu-toolchain-cache` contains Arduino AVR Boards 1.8.6 and Earle Philhower Arduino-Pico 6.5.0. Uno, Nano, both Pro Mini variants, and Pico integration tests compile actual firmware; AVR child compiler binaries require running the tests outside the restricted sandbox on this Windows host. The current compile endpoint also runs the CLI directly as a child process; a production deployment still needs the isolated compiler service required by the product security requirements.
+The local ignored `.mcu-toolchain-cache` contains Arduino AVR Boards 1.8.6 and Earle Philhower Arduino-Pico 6.5.0. Uno, Nano, both Pro Mini variants, and Pico integration tests compile actual firmware; AVR child compiler binaries require running the tests outside the restricted sandbox on this Windows host. The compile endpoint requires the isolated compiler service. ESP32 has an optional pinned compiler image; actual compile-to-WASM and browser verification remain release gates.
+
+### ESP32 Arduino SPI loopback
+
+Connect GPIO23 (MOSI) to GPIO19 (MISO) for VSPI. Use hardware CS on GPIO5
+and explicitly disable the two unused CS slots after `SPI.setHwCs(true)`:
+
+```cpp
+#include <soc/spi_reg.h>
+#include <soc/soc.h>
+// In setup(), after SPI.begin(18, 19, 23, 5) and SPI.setHwCs(true):
+REG_SET_BIT(SPI_PIN_REG(3), SPI_CS1_DIS | SPI_CS2_DIS);
+```
+
+Arduino ESP32 3.3.12 initializes `SPI_PIN_REG` to zero, leaving all three CS
+slots enabled. The vendored emulator treats multiple enabled slots as no
+selected device and returns `0xFF` without emitting a bus request. The
+single-CS setup has been verified with a real compiled sketch in Cirkit's
+browser worker: a transfer of `0xA5` returns `0xA5` with the jumper. The
+firmware workaround remains necessary until the emulator resolves only
+physically routed chip selects. Cirkit does not rewrite firmware or fake UART
+output. See the upstream [SPI co-simulation contract](https://github.com/espressif/esp-emulator/blob/main/proto/esp_cosim.proto).
+
+### ESP32 peripheral integration
+
+- **UART:** UART0 remains the text Serial Monitor. The hardware UART routed to GPIO17 (TX) and GPIO16 (RX) carries raw bytes through actual circuit nets, including a same-board jumper or crossed connections between two ESP32 boards. Configure e.g. `Serial2.begin(115200, SERIAL_8N1, 16, 17)`. Wire-level timing, UART0 physical binary routing, other pin mappings and cross-architecture UART are not covered.
+- **I2C:** Powered LCD targets are registered by their actual SDA/SCL pads, so either controller and custom output-capable GPIO pairs can be used with `Wire.begin(sda, scl)` or `Wire1.begin(sda, scl)`. Targets at the same address on separate buses have independent state and display updates. The default bus no longer silently exposes the emulator's built-in test EEPROM; a real device or an addressed model is required. Custom empty buses may still expose that upstream fallback. Only the PCF8574 LCD target model is implemented.
+- **SPI:** Hardware transfer requests carry the actual MOSI/MISO pads. A jumper on those nets can echo the transmitted bytes on either SPI controller, including remapped data/CS pads; an unrelated jumper is not an answer. The upstream single-CS requirement still applies. Three-wire/quad transfers and real SPI slave devices are not modeled.
+- **Wi-Fi:** The emulator's local NAT is enabled for association, DHCP and gateway networking. Without an explicitly configured relay, outgoing TCP is refused and outbound UDP is discarded. With a relay, the vendor's networking implementation owns the external flows. This avoids silently accumulating traffic and does not bypass the browser's network sandbox.
+
+Regression coverage includes real WASM registration, independent I2C peers, actual SPI data-pad matching, raw UART bytes and offline networking. The opt-in `CIRKIT_TEST_ESP32_FIRMWARE=true` test additionally exercises compiled Arduino firmware on custom I2C pins, hardware UART and Wi-Fi association; run it in a compiler-capable environment before advertising those features as fully validated.
 
 ## Remaining acceptance work
 

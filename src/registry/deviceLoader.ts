@@ -21,10 +21,17 @@ const VALID_PROPERTY_TYPES = new Set<DeviceProperty['type']>([
 // Keep the electrical anchors aligned with the left-edge header drawn by
 // renderI2cLcdArt. Older database rows still have the original bottom pins.
 const I2C_LCD_PHYSICAL_PINS: DevicePin[] = [
-  { id: 'vcc', name: 'VCC', x: -75.3175, y: -16.6857 },
-  { id: 'gnd', name: 'GND', x: -75.3175, y: -21.3206 },
-  { id: 'sda', name: 'SDA', x: -75.3175, y: -12.0508 },
-  { id: 'scl', name: 'SCL', x: -75.3175, y: -7.416 },
+  { id: 'vcc', name: 'VCC', x: -75, y: -15 },
+  { id: 'gnd', name: 'GND', x: -75, y: -20 },
+  { id: 'sda', name: 'SDA', x: -75, y: -10 },
+  { id: 'scl', name: 'SCL', x: -75, y: -5 },
+];
+
+const SSD1306_OLED_PHYSICAL_PINS: DevicePin[] = [
+  { id: 'gnd', name: 'GND', x: -18, y: -37 },
+  { id: 'vcc', name: 'VCC', x: -6, y: -37 },
+  { id: 'scl', name: 'SCL', x: 6, y: -37 },
+  { id: 'sda', name: 'SDA', x: 18, y: -37 },
 ];
 
 const KEYPAD_PHYSICAL_PIN_X: Record<string, number> = {
@@ -439,6 +446,9 @@ export function getDevicePins(
   }
   if (device.model === 'i2cLcd16x2') {
     return I2C_LCD_PHYSICAL_PINS;
+  }
+  if (device.model === 'ssd1306Oled') {
+    return SSD1306_OLED_PHYSICAL_PINS;
   }
   if (device.model === 'keypad4x4') {
     return device.pins.map((pin) => ({

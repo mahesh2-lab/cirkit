@@ -20,6 +20,7 @@ import {
 import { microcontrollerRegistry } from '../microcontrollers/core/MicrocontrollerRegistry';
 import type {
   BoardDefinition,
+  Esp32BusWiring,
   FirmwareArtifact,
   McuExecutionSliceResult,
   McuPinElectricalState,
@@ -29,8 +30,9 @@ import type {
 import type { McuExecutionSession } from '../workers/McuExecutionSession';
 import { createMcuExecutionSession } from '../workers/McuWorkerClient';
 import { pinKey } from '../netlist';
-import { hasEsp32SpiLoopback } from '../microcontrollers/esp32/esp32Wiring';
+import { getEsp32GpioNets, getEsp32SpiLoopbackBuses } from '../microcontrollers/esp32/esp32Wiring';
 import { I2cLcdDecoder, type I2cLcdState } from '../microcontrollers/arduino/avr/I2cLcdDecoder';
+import { Ssd1306Decoder, type Ssd1306State } from '../microcontrollers/arduino/avr/Ssd1306Decoder';
 import {
   RuntimeLogger,
   type RuntimeLogEntry,
@@ -88,6 +90,7 @@ interface ManagedMcu {
   heldInReset: boolean;
   lastResetLow: boolean;
   serialRxQueue: number[];
+  uartRxQueue: number[];
   totalCycles: number;
   simTimeMs: number;
   pc: number;
@@ -126,15 +129,15 @@ export async function executeCycleBudget(
   let remainingCycles = requestedCycles;
   let retries = 0;
   while (remainingCycles > 0 && retries < MAX_PARTIAL_SLICE_RETRIES) {
-    const result = await executeSlice(
-      Math.min(remainingCycles, MAX_SCHEDULER_SLICE_CYCLES)
-    );
+    const requested = Math.min(remainingCycles, MAX_SCHEDULER_SLICE_CYCLES);
+    const result = await executeSlice(requested);
     onSlice(result);
-    if (result.cyclesExecuted <= 0) {
+    if (result.runtimeError) throw new Error(result.runtimeError);
+    if (!Number.isFinite(result.cyclesExecuted) || result.cyclesExecuted <= 0) {
       throw new Error(`Runtime made no progress while ${remainingCycles} cycles remained.`);
     }
     remainingCycles -= Math.min(remainingCycles, result.cyclesExecuted);
-    retries += 1;
+    retries = result.cyclesExecuted < requested ? retries + 1 : 0;
   }
   if (remainingCycles > 0) {
     throw new Error(`Runtime did not complete requested slice (${remainingCycles} cycles remain).`);
@@ -205,6 +208,8 @@ export class SimulationScheduler {
   private speedScale = 1.0;
   private readonly lcdDecoders = new Map<string, I2cLcdDecoder>();
   private readonly lcdStates = new Map<string, I2cLcdState>();
+  private readonly oledDecoders = new Map<string, Ssd1306Decoder>();
+  private readonly oledStates = new Map<string, Ssd1306State>();
 
   constructor(private readonly callbacks: SimulationSchedulerCallbacks) {}
 
@@ -278,6 +283,7 @@ export class SimulationScheduler {
   async resetAll(): Promise<void> {
     for (const mcu of this.mcus.values()) {
       mcu.serialRxQueue.length = 0;
+      mcu.uartRxQueue.length = 0;
       mcu.runtimeError = undefined;
       mcu.cycleRemainder = 0;
       await mcu.client.reset().catch((err) => {
@@ -307,6 +313,7 @@ export class SimulationScheduler {
     const mcu = this.mcus.get(partId);
     if (!mcu) return;
     mcu.serialRxQueue.length = 0;
+    mcu.uartRxQueue.length = 0;
     mcu.runtimeError = undefined;
     mcu.cycleRemainder = 0;
     const snap = await mcu.client.reset().catch((err) => {
@@ -410,6 +417,7 @@ export class SimulationScheduler {
         const currentResult = this.lastResult ?? this.solveAndPublish(true);
         const inputs = extractMcuInputVoltages(mcu.partId, mcu.board, currentResult);
         if (inputs.resetLow && !mcu.lastResetLow) {
+          mcu.uartRxQueue.length = 0;
           await mcu.client.reset().catch(() => undefined);
           mcu.cycleRemainder = 0;
         }
@@ -434,7 +442,8 @@ export class SimulationScheduler {
                 vcc: inputs.vcc,
                 aref: inputs.aref,
                 i2cSlaveAddresses: this.getConnectedI2cLcds(mcu, currentResult).map((lcd) => lcd.address),
-                spiLoopback: hasEsp32SpiLoopback(mcu.board, mcu.partId, currentResult.pinNetMap),
+                spiLoopbackBuses: getEsp32SpiLoopbackBuses(mcu.board, mcu.partId, currentResult.pinNetMap),
+                esp32BusWiring: this.getEsp32BusWiring(mcu, currentResult),
                 serialRxBytes: mcu.serialRxQueue.splice(0, mcu.serialRxQueue.length),
               }),
             (res) => this.applySliceResult(mcu, res)
@@ -650,6 +659,7 @@ export class SimulationScheduler {
         heldInReset: false,
         lastResetLow: false,
         serialRxQueue: [],
+        uartRxQueue: [],
         totalCycles: loadedSnap?.totalCycles ?? 0,
         simTimeMs: loadedSnap?.simTimeMs ?? 0,
         pc: loadedSnap?.pc ?? 0,
@@ -699,6 +709,7 @@ export class SimulationScheduler {
       for (const mcu of this.mcus.values()) {
         const inputs = extractMcuInputVoltages(mcu.partId, mcu.board, baseResult);
         if (inputs.resetLow && !mcu.lastResetLow) {
+          mcu.uartRxQueue.length = 0;
           await mcu.client.reset().catch(() => undefined);
           if (generation !== this.generation) return;
           mcu.cycleRemainder = 0;
@@ -721,7 +732,7 @@ export class SimulationScheduler {
           const prevError = mcu.runtimeError;
           const connectedLcds = this.getConnectedI2cLcds(mcu, baseResult);
           const i2cSlaveAddresses = connectedLcds.map((lcd) => lcd.address);
-          const spiLoopback = hasEsp32SpiLoopback(
+          const spiLoopbackBuses = getEsp32SpiLoopbackBuses(
             mcu.board,
             mcu.partId,
             baseResult.pinNetMap
@@ -739,7 +750,8 @@ export class SimulationScheduler {
                 vcc: inputs.vcc,
                 aref: inputs.aref,
                 i2cSlaveAddresses,
-                spiLoopback,
+                spiLoopbackBuses,
+                esp32BusWiring: this.getEsp32BusWiring(mcu, baseResult, connectedLcds),
                 serialRxBytes,
               });
             },
@@ -778,7 +790,8 @@ export class SimulationScheduler {
       baudRate: number;
       pinStates: Record<string, McuPinElectricalState>;
       serialTxBytes: number[];
-      i2cWriteEvents?: Array<{ address: number; bytes: number[] }>;
+      i2cWriteEvents?: McuExecutionSliceResult['i2cWriteEvents'];
+      uartTxBytes?: number[];
       spiTransferEvents?: Array<{ bus: number; chipSelectSlot: number; write: number[]; readLength: number }>;
       txActive: boolean;
       rxActive: boolean;
@@ -786,20 +799,29 @@ export class SimulationScheduler {
       runtimeError?: string;
       wifiRelay?: McuExecutionSliceResult['wifiRelay'];
     },
-    cachedConnectedLcds?: Array<{ part: PlacedPart; address: number }>
+    cachedConnectedLcds?: Array<{ part: PlacedPart; address: number; model?: string }>
   ): void {
     if (res.i2cWriteEvents?.length) {
       const connectedLcds =
         cachedConnectedLcds ?? this.getConnectedI2cLcds(mcu, this.lastResult);
       for (const event of res.i2cWriteEvents) {
         for (const lcd of connectedLcds) {
-          if (lcd.address !== event.address) continue;
-          let decoder = this.lcdDecoders.get(lcd.part.id);
-          if (!decoder) {
-            decoder = new I2cLcdDecoder();
-            this.lcdDecoders.set(lcd.part.id, decoder);
+          if (lcd.address !== event.address || (event.targetId && event.targetId !== lcd.part.id)) continue;
+          if (lcd.model === 'ssd1306Oled') {
+            let decoder = this.oledDecoders.get(lcd.part.id);
+            if (!decoder) {
+              decoder = new Ssd1306Decoder();
+              this.oledDecoders.set(lcd.part.id, decoder);
+            }
+            this.oledStates.set(lcd.part.id, decoder.consume(event));
+          } else {
+            let decoder = this.lcdDecoders.get(lcd.part.id);
+            if (!decoder) {
+              decoder = new I2cLcdDecoder();
+              this.lcdDecoders.set(lcd.part.id, decoder);
+            }
+            this.lcdStates.set(lcd.part.id, decoder.consume(event));
           }
-          this.lcdStates.set(lcd.part.id, decoder.consume(event));
           this.lastSolveSignature = '';
         }
       }
@@ -823,6 +845,16 @@ export class SimulationScheduler {
       const text = decodeSerialBytes(res.serialTxBytes);
       if (text) {
         this.callbacks.onSerialOutput?.(mcu.partId, text);
+      }
+    }
+    if (res.uartTxBytes?.length && this.lastResult && mcu.board.runtimeBackendId === 'esp32-wasm') {
+      const pinNets = this.lastResult.pinNetMap;
+      const tx = pinNets[pinKey(mcu.partId, 'd17')];
+      if (tx) for (const receiver of this.mcus.values()) {
+        if (receiver.board.runtimeBackendId !== 'esp32-wasm' || !receiver.firmwareLoaded || receiver.heldInReset ||
+          pinNets[pinKey(receiver.partId, 'd16')] !== tx) continue;
+        // Match the emulator's bounded receive backlog.
+        receiver.uartRxQueue.push(...res.uartTxBytes.slice(0, Math.max(0, 65_536 - receiver.uartRxQueue.length)));
       }
     }
   }
@@ -881,6 +913,24 @@ export class SimulationScheduler {
         };
       }
     }
+    for (const [partId, state] of this.oledStates) {
+      const output = componentOutputs[partId];
+      if (!output) continue;
+      const powered = (output.pinVoltages.vcc ?? 0) - (output.pinVoltages.gnd ?? 0) >= 2.5;
+      if (!powered) {
+        this.oledDecoders.delete(partId);
+        this.oledStates.delete(partId);
+        continue;
+      }
+      componentOutputs[partId] = {
+        ...output,
+        oledBuffer: state.buffer,
+        oledDisplayOn: state.displayOn,
+        oledInverted: state.inverted,
+        oledEntireOn: state.entireOn,
+        oledVersion: state.version,
+      };
+    }
     // Canvas parts subscribe to individual outputs. Preserve unchanged references
     // only after all peripheral overlays have been applied.
     const previous = this.lastResult?.componentOutputs;
@@ -902,7 +952,7 @@ export class SimulationScheduler {
   private getConnectedI2cLcds(
     mcu: ManagedMcu,
     result: SimulationResult | null
-  ): Array<{ part: PlacedPart; address: number }> {
+  ): Array<{ part: PlacedPart; address: number; model: string; sda?: number; scl?: number }> {
     if (!result) return [];
     const sdaPin = mcu.board.pins.find((pin) =>
       pin.capabilities.includes('i2c') && (
@@ -916,25 +966,42 @@ export class SimulationScheduler {
         (mcu.board.architecture === 'xtensa-lx6' && pin.gpioNumber === 22)
       )
     );
-    if (!sdaPin || !sclPin) return [];
-    const sdaNet = result.pinNetMap[pinKey(mcu.partId, sdaPin.pinId)];
-    const sclNet = result.pinNetMap[pinKey(mcu.partId, sclPin.pinId)];
-    if (!sdaNet || !sclNet) return [];
+    const esp32 = mcu.board.runtimeBackendId === 'esp32-wasm';
+    if (!esp32 && (!sdaPin || !sclPin)) return [];
+    const sdaNet = sdaPin && result.pinNetMap[pinKey(mcu.partId, sdaPin.pinId)];
+    const sclNet = sclPin && result.pinNetMap[pinKey(mcu.partId, sclPin.pinId)];
+    if (!esp32 && (!sdaNet || !sclNet)) return [];
+    const gpioNets = esp32 ? getEsp32GpioNets(mcu.board, mcu.partId, result.pinNetMap) : {};
 
     const { parts, deviceMap } = this.callbacks.getScene();
     return parts.flatMap((part) => {
       const device = deviceMap[part.deviceId];
-      if (device?.model !== 'i2cLcd16x2') return [];
+      if (device?.model !== 'i2cLcd16x2' && device?.model !== 'ssd1306Oled') return [];
       const lcdSda = device.pins.find((pin) => pin.name.toLowerCase().includes('sda'));
       const lcdScl = device.pins.find((pin) => pin.name.toLowerCase().includes('scl'));
       const address = parseI2cAddress(part.properties.address);
-      if (
-        !lcdSda || !lcdScl || address === null ||
-        result.pinNetMap[pinKey(part.id, lcdSda.id)] !== sdaNet ||
-        result.pinNetMap[pinKey(part.id, lcdScl.id)] !== sclNet
-      ) return [];
-      return [{ part, address }];
+      if (!lcdSda || !lcdScl || address === null) return [];
+      const lcdSdaNet = result.pinNetMap[pinKey(part.id, lcdSda.id)];
+      const lcdSclNet = result.pinNetMap[pinKey(part.id, lcdScl.id)];
+      if (!lcdSdaNet || !lcdSclNet || lcdSdaNet === lcdSclNet) return [];
+      if (esp32) {
+        const pins = result.componentOutputs[part.id]?.pinVoltages;
+        if (!pins || (pins.vcc ?? 0) - (pins.gnd ?? 0) < 2.7) return [];
+        const sda = Object.keys(gpioNets).map(Number).find((gpio) => gpio < 34 && gpioNets[gpio] === lcdSdaNet);
+        const scl = Object.keys(gpioNets).map(Number).find((gpio) => gpio < 34 && gpioNets[gpio] === lcdSclNet);
+        return sda === undefined || scl === undefined ? [] : [{ part, address, model: device.model, sda, scl }];
+      }
+      return lcdSdaNet === sdaNet && lcdSclNet === sclNet ? [{ part, address, model: device.model }] : [];
     });
+  }
+
+  private getEsp32BusWiring(mcu: ManagedMcu, result: SimulationResult, lcds = this.getConnectedI2cLcds(mcu, result)): Esp32BusWiring | undefined {
+    if (mcu.board.runtimeBackendId !== 'esp32-wasm') return undefined;
+    return {
+      gpioNets: getEsp32GpioNets(mcu.board, mcu.partId, result.pinNetMap),
+      i2cTargets: lcds.flatMap(({part, address, sda, scl}) => sda === undefined || scl === undefined ? [] : [{partId: part.id, address, sda, scl}]),
+      uartRxBytes: mcu.uartRxQueue.splice(0, mcu.uartRxQueue.length),
+    };
   }
 
   private publishTelemetry(force = true): void {

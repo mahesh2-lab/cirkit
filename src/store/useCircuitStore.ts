@@ -174,6 +174,7 @@ export interface CircuitStoreState {
   saveStatus: "idle" | "saving" | "saved" | "error";
   viewTransition: ViewMode | null;
   simulationPending: boolean;
+  toast: { id: number; message: string; tone: "success" | "warning" } | null;
 
   projectName: string;
   lastSavedAt: string | null;
@@ -225,6 +226,8 @@ export interface CircuitStoreState {
   ) => void;
   setViewTransition: (mode: ViewMode | null) => void;
   setSimulationPending: (pending: boolean) => void;
+  showToast: (message: string, tone?: "success" | "warning") => void;
+  clearToast: () => void;
   toggleSidebar: () => void;
   setSidebarCategory: (category: string) => void;
   setSidebarSearch: (search: string) => void;
@@ -327,6 +330,7 @@ export const useCircuitStore = create<CircuitStoreState>((set, get) => ({
   saveStatus: "idle",
   viewTransition: null,
   simulationPending: false,
+  toast: null,
 
   projectName: "Untitled Circuit",
   lastSavedAt: null,
@@ -412,6 +416,9 @@ export const useCircuitStore = create<CircuitStoreState>((set, get) => ({
   setSimulationPending: (simulationPending) => {
     if (get().simulationPending !== simulationPending) set({ simulationPending });
   },
+  showToast: (message, tone = "success") =>
+    set({ toast: { id: Date.now() + Math.random(), message, tone } }),
+  clearToast: () => set({ toast: null }),
   toggleSidebar: () => set((s) => ({ sidebarOpen: !s.sidebarOpen })),
   setSidebarCategory: (sidebarCategory) => set({ sidebarCategory }),
   setSidebarSearch: (sidebarSearch) => set({ sidebarSearch }),
@@ -514,6 +521,7 @@ export const useCircuitStore = create<CircuitStoreState>((set, get) => ({
 
   reformatCircuit: () => {
     if (get().isSimulating) return;
+    if (get().parts.length === 0) return;
     set((state) => {
       if (state.parts.length === 0) return state;
       const layout = createAutoArrangement(state.parts, state.wires, state.deviceMap);
@@ -527,19 +535,28 @@ export const useCircuitStore = create<CircuitStoreState>((set, get) => ({
       };
     });
     playSfx("partPlace");
+    get().showToast("Wires and components arranged");
   },
 
   reformatWires: () => {
-    if (get().isSimulating) return { ok: false, error: "Stop simulation before reformatting wires." };
+    if (get().isSimulating) {
+      const error = "Stop simulation before reformatting wires.";
+      get().showToast(error, "warning");
+      return { ok: false, error };
+    }
     const { parts, wires, deviceMap } = get();
     if (wires.length === 0) return { ok: true };
     const result = reformatCircuitWires(parts, wires, deviceMap);
-    if (!result.ok) return result;
+    if (!result.ok) {
+      get().showToast(result.error ?? "Could not reformat wires", "warning");
+      return result;
+    }
     set((state) => ({
       ...pushHistory(state),
       wires: result.wires,
     }));
     playSfx("wireBend");
+    get().showToast("Wires reformatted");
     return { ok: true };
   },
 

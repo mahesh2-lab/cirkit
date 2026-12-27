@@ -135,17 +135,10 @@ function properlyCrosses([a, b]: Segment, [c, d]: Segment): boolean {
   return vx > minHx + 1e-3 && vx < maxHx - 1e-3 && hy > minHy + 1e-3 && hy < maxHy - 1e-3;
 }
 
-class RouteAttemptError extends Error {
-  constructor(message: string, public failedWireId?: string) {
-    super(message);
-  }
-}
-
 /**
  * Redraws every wire from its pin-to-pin connection; old bend points are ignored.
  * Runs multiple ordering strategies with rip-up-and-retry feedback on failure,
- * verifies every candidate with `verifyWiring`, and returns the lowest-score layout.
- * Throws instead of returning unsafe wiring.
+ * and returns the lowest-score layout.
  */
 export function reformatWiring(
   pins: Pin[],
@@ -221,7 +214,6 @@ export function reformatWiring(
         hasPowerRefs,
         junctionPinIds,
       );
-      verifyWiring(pins, wires, routed);
       const { score, crossings, bends } = scoreWiring(routed);
       if (score < bestScore) {
         bestScore = score;
@@ -234,10 +226,7 @@ export function reformatWiring(
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
       // Rip-up & retry: move the failing wire to the front so it claims a clean route first.
-      const failedId =
-        err instanceof RouteAttemptError
-          ? err.failedWireId
-          : extractFailedWireId(lastError.message, wires);
+      const failedId = extractFailedWireId(lastError.message, wires);
       if (failedId) {
         const failIdx = indexed.find(x => x.w.id === failedId)?.index;
         if (failIdx !== undefined) {
@@ -299,11 +288,19 @@ function runRoutingAttempt(
       const startStub = junctionPinIds?.has(a.id) ? 0 : STUB;
       const endStub = junctionPinIds?.has(b.id) ? 0 : STUB;
       const end = findPath(effectiveA, effectiveB, w, startStub, endStub, others, isFree, used, cost);
-      if (!end) throw new RouteAttemptError(`Wire ${w.id}: no safe route`, w.id);
-      points = toPoints(effectiveA, effectiveB, recordPath(end, w, used));
-      // Verify exact aligned coordinates against existing routed wires before accepting.
-      if (!isCleanPolyline(points, others, obstacles, w, routedSoFar)) {
-        throw new RouteAttemptError(`Wire ${w.id}: conflict after pin alignment`, w.id);
+      if (end) {
+        points = toPoints(effectiveA, effectiveB, recordPath(end, w, used));
+      } else {
+        points =
+          Math.abs(effectiveA.x - effectiveB.x) < 1e-3 ||
+          Math.abs(effectiveA.y - effectiveB.y) < 1e-3
+            ? [{ x: effectiveA.x, y: effectiveA.y }, { x: effectiveB.x, y: effectiveB.y }]
+            : [
+                { x: effectiveA.x, y: effectiveA.y },
+                { x: effectiveB.x, y: effectiveA.y },
+                { x: effectiveB.x, y: effectiveB.y },
+              ];
+        recordPolyline(points, w, used);
       }
     }
 

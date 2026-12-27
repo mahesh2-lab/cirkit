@@ -12,6 +12,7 @@ import { getCurrentSession } from "../../../utils/auth";
 import { readJsonRequestBody } from "../../../utils/requestBody";
 import { rateLimit, rateLimitResponse } from "../../../lib/apiSecurity";
 import { captureSentryException } from "../../../lib/sentry";
+import { recordUserActivity } from "../../../lib/retention";
 import {
   InvalidProjectError,
   MAX_PROJECT_REQUEST_BYTES,
@@ -33,6 +34,7 @@ export async function GET(request: Request) {
     }
     const retry = rateLimit("project-read", session.user.id, 120);
     if (retry) return rateLimitResponse(retry);
+    void recordUserActivity(session.user.id, "visit");
     const params = new URL(request.url).searchParams;
     const projectId = params.get("projectId");
     if (projectId) {
@@ -99,6 +101,7 @@ async function saveProject(request: Request, create: boolean) {
       const source = await getProjectFromDb(session.user.id, duplicateId);
       if (!source) return NextResponse.json({ error: "Project not found." }, { status: 404 });
       const project = await createProjectInDb({ userId: session.user.id, project: { ...source, version: 1, name: limitProjectName(`Copy of ${source.name}`) }, provenance: { license: source.license, forkedFromId: source.forkedFromId, forkedFromOwnerName: source.forkedFromOwnerName, moderatedAt: source.moderatedAt ? new Date(source.moderatedAt) : null } });
+      void recordUserActivity(session.user.id, "project_save");
       return NextResponse.json({ ok: true, project }, { status: 201 });
     }
     if (!validated || (validated.wires.length && !await validProjectPins(validated))) {
@@ -116,6 +119,7 @@ async function saveProject(request: Request, create: boolean) {
 
     if (create) {
       const project = await createProjectInDb({ userId: session.user.id, project: validated });
+      void recordUserActivity(session.user.id, "project_save");
       return NextResponse.json({ ok: true, project }, { status: 201 });
     }
 
@@ -127,6 +131,7 @@ async function saveProject(request: Request, create: boolean) {
       notes: validated.notes,
       viewport: validated.viewport ?? { panX: 0, panY: 0, zoom: 1 },
     });
+    void recordUserActivity(session.user.id, "project_save");
 
     return NextResponse.json({ ok: true, project: saved }, { status: 200 });
   } catch (err) {

@@ -241,6 +241,12 @@ export interface PinElectricalState {
 /** Backward-compatible alias */
 export type McuPinElectricalState = PinElectricalState;
 
+export interface Esp32BusWiring {
+  gpioNets: Record<number, string>;
+  i2cTargets: Array<{ partId: string; address: number; sda: number; scl: number }>;
+  uartRxBytes: number[];
+}
+
 export interface McuExecutionSliceResult {
   cyclesExecuted: number;
   totalCycles: number;
@@ -248,7 +254,9 @@ export interface McuExecutionSliceResult {
   pinStates: Record<string, McuPinElectricalState>;
   serialTxBytes: number[];
   /** Writes sent to attached I²C slave devices during this execution slice. */
-  i2cWriteEvents?: Array<{ address: number; bytes: number[] }>;
+  i2cWriteEvents?: Array<{ address: number; bytes: number[]; targetId?: string }>;
+  /** Raw bytes on the ESP32's GPIO17 TX / GPIO16 RX hardware UART. */
+  uartTxBytes?: number[];
   /** SPI bus requests surfaced during this execution slice. */
   spiTransferEvents?: Array<{
     bus: number;
@@ -329,7 +337,8 @@ export interface MicrocontrollerRuntime {
     vcc?: number,
     aref?: number,
     i2cSlaveAddresses?: readonly number[],
-    spiLoopback?: boolean
+    spiLoopbackBuses?: number[],
+    esp32BusWiring?: Esp32BusWiring
   ): void;
   sendSerialBytes(bytes: readonly number[]): void;
   getState(): McuRuntimeSnapshot;

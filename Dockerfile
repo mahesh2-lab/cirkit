@@ -41,7 +41,8 @@ ENV NODE_ENV=production \
     ARDUINO_DIRECTORIES_DATA=/opt/arduino/data \
     ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
     ARDUINO_UPDATER_ENABLE_NOTIFICATION=false \
-    ARDUINO_METRICS_ENABLED=false
+    ARDUINO_METRICS_ENABLED=false \
+    MCU_COMPILER_OFFLINE=true
 
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl openssl \
     && rm -rf /var/lib/apt/lists/* \

@@ -4232,6 +4232,207 @@ function renderLedMatrix8x8Art(ctx: DeviceArtContext): RenderedDeviceArt {
   };
 }
 
+function buildSsd1306PixelPaths(
+  buffer: Uint8Array,
+  originX: number,
+  originY: number,
+  pixelSize: number,
+  inverted: boolean,
+  entireOn: boolean
+): { topPath: string; mainPath: string } {
+  let topPath = '';
+  let mainPath = '';
+  const height = 64;
+  const width = 128;
+
+  for (let y = 0; y < height; y++) {
+    const page = y >> 3;
+    const bit = 1 << (y & 7);
+    const pageOffset = page * width;
+    let x = 0;
+    while (x < width) {
+      const rawOn = entireOn || (buffer[pageOffset + x] & bit) !== 0;
+      const on = inverted ? !rawOn : rawOn;
+      if (!on) {
+        x++;
+        continue;
+      }
+      const start = x;
+      while (x < width) {
+        const nextRaw = entireOn || (buffer[pageOffset + x] & bit) !== 0;
+        const nextOn = inverted ? !nextRaw : nextRaw;
+        if (!nextOn) break;
+        x++;
+      }
+      const px = (originX + start * pixelSize).toFixed(2);
+      const py = (originY + y * pixelSize).toFixed(2);
+      const pw = ((x - start) * pixelSize).toFixed(2);
+      const ph = pixelSize.toFixed(2);
+      const cmd = `M${px} ${py}h${pw}v${ph}h-${pw}Z`;
+      if (y < 16) topPath += cmd;
+      else mainPath += cmd;
+    }
+  }
+  return { topPath, mainPath };
+}
+
+function renderSsd1306OledArt(ctx: DeviceArtContext): RenderedDeviceArt {
+  const simDisplay = ctx.isRunning ? ctx.simOutput : undefined;
+  const colorMode = String(getDeviceProp(ctx.device, ctx.part, 'color', 'white'));
+  const powered = !ctx.isRunning || ((ctx.simOutput?.pinVoltages.vcc ?? 0) - (ctx.simOutput?.pinVoltages.gnd ?? 0)) >= 2.5;
+  const displayOn = Boolean(simDisplay?.oledDisplayOn) && powered;
+  const inverted = Boolean(simDisplay?.oledInverted);
+  const entireOn = Boolean(simDisplay?.oledEntireOn);
+  const buffer = simDisplay?.oledBuffer;
+
+  const pinHeaders = [
+    { id: 'gnd', label: 'GND', x: -18, square: true },
+    { id: 'vcc', label: 'VCC', x: -6, square: false },
+    { id: 'scl', label: 'SCL', x: 6, square: false },
+    { id: 'sda', label: 'SDA', x: 18, square: false },
+  ];
+
+  const pixelSize = 78 / 128;
+  const screenW = 128 * pixelSize;
+  const screenH = 64 * pixelSize;
+  const screenX = -screenW / 2;
+  const screenY = -20.5;
+
+  const topColor = colorMode === 'yellow-blue' ? '#FFE14D' : colorMode === 'blue' ? '#4AC7FF' : '#FFFFFF';
+  const mainColor = colorMode === 'yellow-blue' ? '#4AC7FF' : colorMode === 'blue' ? '#4AC7FF' : '#FFFFFF';
+  const paths =
+    displayOn && buffer
+      ? buildSsd1306PixelPaths(buffer, screenX, screenY, pixelSize, inverted, entireOn)
+      : null;
+
+  return {
+    bounds: { minX: -43, minY: -46, maxX: 43, maxY: 46 },
+    selectionOutline: (
+      <g fill="none" stroke="#3b8ed7" strokeWidth={1.6} strokeLinejoin="round">
+        <rect x="-42" y="-45" width="84" height="90" rx="1.5" />
+      </g>
+    ),
+    element: (
+      <g>
+        {/* Deep blue PCB matching the real 0.96" SSD1306 I2C module */}
+        <path
+          d="M-40.5 -45 H40.5 A1.5 1.5 0 0 1 42 -43.5 V43.5 A1.5 1.5 0 0 1 40.5 45 H22 V36.5 H-22 V45 H-40.5 A1.5 1.5 0 0 1 -42 43.5 V-43.5 A1.5 1.5 0 0 1 -40.5 -45 Z"
+          fill="#074B8D"
+          stroke="#053766"
+          strokeWidth={0.9}
+        />
+
+        {/* 4 silver HASL corner mounting holes */}
+        {[
+          [-34.5, -37.5],
+          [34.5, -37.5],
+          [-34.5, 37.5],
+          [34.5, 37.5],
+        ].map(([cx, cy]) => (
+          <g key={`oled-hole-${cx}-${cy}`}>
+            <circle cx={cx} cy={cy} r={5.4} fill="#CBD5E1" stroke="#64748B" strokeWidth={0.55} />
+            <circle cx={cx} cy={cy} r={4.2} fill="#E2E8F0" stroke="#94A3B8" strokeWidth={0.35} />
+            <circle cx={cx} cy={cy} r={2.9} fill="#FFFFFF" stroke="#64748B" strokeWidth={0.5} />
+          </g>
+        ))}
+
+        {/* Top 4-pin header: GND VCC SCL SDA */}
+        {pinHeaders.map((pin) => (
+          <g key={pin.id}>
+            {pin.square ? (
+              <rect
+                x={pin.x - 3.3}
+                y={-40.3}
+                width={6.6}
+                height={6.6}
+                rx={0.5}
+                fill="#D4DBE3"
+                stroke="#64748B"
+                strokeWidth={0.55}
+              />
+            ) : (
+              <circle cx={pin.x} cy={-37} r={3.3} fill="#D4DBE3" stroke="#64748B" strokeWidth={0.55} />
+            )}
+            <circle cx={pin.x} cy={-37} r={1.45} fill="#1E293B" />
+            <text
+              x={pin.x}
+              y={-27.2}
+              textAnchor="middle"
+              fontFamily="ui-sans-serif, system-ui, sans-serif"
+              fontSize={3.6}
+              fontWeight={700}
+              letterSpacing={0.2}
+              fill="#F8FAFC"
+              style={{ pointerEvents: 'none', userSelect: 'none' }}
+            >
+              {pin.label}
+            </text>
+          </g>
+        ))}
+
+        {/* White silkscreen border framing the full OLED glass module */}
+        <rect
+          x="-41.2"
+          y="-23.2"
+          width="82.4"
+          height="54"
+          rx="0.5"
+          fill="none"
+          stroke="#DCE6F2"
+          strokeWidth={0.65}
+          opacity={0.85}
+        />
+
+        {/* Lower glass substrate + tapered adhesive/COG neck */}
+        <rect x="-40.5" y="18.5" width="81" height="11.5" fill="#0B2239" opacity={0.82} />
+        <path
+          d="M-39 18.5 H39 L24 23 V30 H-24 V23 Z"
+          fill="#06080C"
+        />
+
+        {/* Amber FPC ribbon peeking out on both sides of the folded black flex cable */}
+        <path
+          d="M-19 29 H19 V40.5 A1.2 1.2 0 0 1 17.8 41.7 H-17.8 A1.2 1.2 0 0 1 -19 40.5 Z"
+          fill="#C97D0C"
+          stroke="#7C4A05"
+          strokeWidth={0.45}
+        />
+        <path
+          d="M-15.5 28 H15.5 V41.2 A1 1 0 0 1 14.5 42.2 H-14.5 A1 1 0 0 1 -15.5 41.2 Z"
+          fill="#0C0F14"
+        />
+
+        {/* Full-width OLED glass panel */}
+        <rect
+          x="-40.8"
+          y="-22.6"
+          width="81.6"
+          height="43"
+          rx="0.8"
+          fill="#090C14"
+          stroke="#2A3342"
+          strokeWidth={0.7}
+        />
+        {/* Active 128x64 display viewport */}
+        <rect
+          x={screenX}
+          y={screenY}
+          width={screenW}
+          height={screenH}
+          fill={displayOn ? '#04060A' : '#0E1422'}
+        />
+
+        {paths && (
+          <g style={{ pointerEvents: 'none' }}>
+            {paths.topPath && <path d={paths.topPath} fill={topColor} />}
+            {paths.mainPath && <path d={paths.mainPath} fill={mainColor} />}
+          </g>
+        )}
+      </g>
+    ),
+  };
+}
+
 function renderI2cLcdArt(ctx: DeviceArtContext): RenderedDeviceArt {
   const simDisplay = ctx.isRunning ? ctx.simOutput : undefined;
   const line1 = String(simDisplay?.lcdLines?.[0] ?? getDeviceProp(ctx.device, ctx.part, 'line1', '')).slice(0, 16).padEnd(16, ' ');
@@ -4243,10 +4444,10 @@ function renderI2cLcdArt(ctx: DeviceArtContext): RenderedDeviceArt {
   const interactive = Boolean(ctx.onInteractiveAction);
   const svgScale = 146 / 315;
   const connectorPins = [
-    { id: 'gnd', label: 'GND', y: -46 },
-    { id: 'vcc', label: 'VCC', y: -36 },
-    { id: 'sda', label: 'SDA', y: -26 },
-    { id: 'scl', label: 'SCL', y: -16 },
+    { id: 'gnd', label: 'GND', y: -20 },
+    { id: 'vcc', label: 'VCC', y: -15 },
+    { id: 'sda', label: 'SDA', y: -10 },
+    { id: 'scl', label: 'SCL', y: -5 },
   ];
 
   return {
@@ -4255,7 +4456,7 @@ function renderI2cLcdArt(ctx: DeviceArtContext): RenderedDeviceArt {
       <g fill="none" stroke="#3b8ed7" strokeWidth={1.6} strokeLinejoin="round">
         <rect x="-73" y="-32.9" width="146" height="65.8" rx="1.5" />
         {connectorPins.map((pin) => (
-          <path key={pin.id} d={`M${-162.5 * svgScale} ${pin.y * svgScale}H${-157.5 * svgScale}`} strokeLinecap="round" />
+          <path key={pin.id} d={`M-75 ${pin.y}H${-157.5 * svgScale}`} strokeLinecap="round" />
         ))}
       </g>
     ),
@@ -4312,9 +4513,9 @@ function renderI2cLcdArt(ctx: DeviceArtContext): RenderedDeviceArt {
         </g>
         {connectorPins.map((pin) => (
           <g key={pin.id}>
-            <path d={`M${-162.5 * svgScale} ${pin.y * svgScale}H${-153 * svgScale}`} stroke="#B8C0C8" strokeWidth={3 * svgScale} />
-            <circle cx={-153 * svgScale} cy={pin.y * svgScale} r={3 * svgScale} fill="#E0B040" />
-            <text x={-147 * svgScale} y={(pin.y + 2.5) * svgScale} fontFamily="sans-serif" fontSize={6.5 * svgScale} fill="#FFFFFF">{pin.label}</text>
+            <path d={`M-75 ${pin.y}H${-153 * svgScale}`} stroke="#B8C0C8" strokeWidth={3 * svgScale} />
+            <circle cx={-153 * svgScale} cy={pin.y} r={3 * svgScale} fill="#E0B040" />
+            <text x={-147 * svgScale} y={pin.y + 2.5 * svgScale} fontFamily="sans-serif" fontSize={6.5 * svgScale} fill="#FFFFFF">{pin.label}</text>
           </g>
         ))}
       </g>
@@ -4425,6 +4626,7 @@ const ART_RENDERERS: Record<string, (ctx: DeviceArtContext) => RenderedDeviceArt
   'art/keypad-4x4.svg': renderKeypad4x4Art,
   'art/led-matrix-8x8.svg': renderLedMatrix8x8Art,
   'art/i2c-lcd.svg': renderI2cLcdArt,
+  'art/ssd1306-oled.svg': renderSsd1306OledArt,
   'art/seven-segment.svg': renderSevenSegmentArt,
   'art/light-bulb.svg': renderLightBulbArt,
   'art/servo.svg': renderPositionalServoArt,

@@ -24,6 +24,7 @@ model User {
   projects        Project[]
   betaSettings    BetaSettings?
   consentRecords  ConsentRecord[]
+  retention       UserRetention?
 
   @@map("user")
 }
@@ -145,4 +146,34 @@ model ContentReport {
   @@index([status], map: "idx_content_reports_status")
   @@index([projectId], map: "idx_content_reports_project")
   @@map("content_reports")
+}
+
+model UserRetention {
+  userId            String    @id @map("user_id")
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  firstSeenAt       DateTime  @default(now()) @map("first_seen_at") @db.Timestamptz(6)
+  lastSeenAt        DateTime  @default(now()) @map("last_seen_at") @db.Timestamptz(6)
+  lastLoginAt       DateTime? @map("last_login_at") @db.Timestamptz(6)
+  lastActiveDate    DateTime  @default(now()) @map("last_active_date") @db.Date
+  activeDaysCount   Int       @default(1) @map("active_days_count")
+  currentStreakDays Int       @default(1) @map("current_streak_days")
+  longestStreakDays Int       @default(1) @map("longest_streak_days")
+  totalLogins       Int       @default(0) @map("total_logins")
+  totalSessions     Int       @default(0) @map("total_sessions")
+  totalProjects     Int       @default(0) @map("total_projects")
+  totalProjectSaves Int       @default(0) @map("total_project_saves")
+  totalCompiles     Int       @default(0) @map("total_compiles")
+  totalPublishes    Int       @default(0) @map("total_publishes")
+  totalRemixes      Int       @default(0) @map("total_remixes")
+  totalEvents       Int       @default(0) @map("total_events")
+  returnedAfterDay1 Boolean   @default(false) @map("returned_after_day1")
+  returnedAfterDay7 Boolean   @default(false) @map("returned_after_day7")
+  returnedAfterDay30 Boolean  @default(false) @map("returned_after_day30")
+  status            String    @default("NEW")
+  updatedAt         DateTime  @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@index([status], map: "idx_user_retention_status")
+  @@index([lastSeenAt(sort: Desc)], map: "idx_user_retention_last_seen")
+  @@index([activeDaysCount(sort: Desc)], map: "idx_user_retention_active_days")
+  @@map("user_retention")
 }

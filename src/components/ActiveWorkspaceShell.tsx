@@ -3,6 +3,7 @@
 import { ErrorState, ErrorNotice } from "./ui/ErrorState";
 
 import React, { useState, useEffect, useRef } from "react";
+import { AlertCircle, Check } from "lucide-react";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Toolbar } from "./Toolbar";
 import { ShortcutsModal } from "./ShortcutsModal";
@@ -26,7 +27,7 @@ import { microcontrollerRegistry } from "../simulation/microcontrollers/core/Mic
 import { resolveWorkspaceRoute } from "../config/navigation";
 import { ViewMode } from "../types/circuit";
 import { isEditableTarget } from "../utils/dom";
-import { readStoredSfxEnabled, warmUpSfx } from "../utils/sfx";
+import { readStoredSfxEnabled, stopAllBuzzerAudio, syncBuzzerAudio, warmUpSfx } from "../utils/sfx";
 import {
   formatSavedTime,
   hasProjectContentOrCustomName,
@@ -58,9 +59,61 @@ export const ActiveWorkspaceShell: React.FC<{
   const projectLoading = useCircuitStore((s) => s.projectLoading);
   const projectLoadingLabel = useCircuitStore((s) => s.projectLoadingLabel);
   const viewTransition = useCircuitStore((s) => s.viewTransition);
+  const toast = useCircuitStore((s) => s.toast);
+  const clearToast = useCircuitStore((s) => s.clearToast);
   const hasDisabledBoard = useCircuitStore((s) =>
     s.parts.some((part) => disabledBoardIds.includes(part.deviceId))
   );
+
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(clearToast, 2400);
+    return () => window.clearTimeout(timer);
+  }, [toast, clearToast]);
+
+  useEffect(() => {
+    let lastSimulating: boolean | null = null;
+    let lastResult: ReturnType<typeof useCircuitStore.getState>["simulationResult"] | undefined;
+
+    const updateBuzzers = () => {
+      const state = useCircuitStore.getState();
+      if (state.isSimulating === lastSimulating && state.simulationResult === lastResult) {
+        return;
+      }
+      lastSimulating = state.isSimulating;
+      lastResult = state.simulationResult;
+
+      if (!state.isSimulating || !state.simulationResult) {
+        stopAllBuzzerAudio();
+        return;
+      }
+      const outputs = state.simulationResult.componentOutputs;
+      const active: Array<{ id: string; voltage: number; freqHz?: number }> = [];
+      for (const part of state.parts) {
+        const def = state.deviceMap[part.deviceId];
+        if (def?.model !== "piezoBuzzer") continue;
+        const out = outputs[part.id];
+        if (!out) continue;
+        const voltage = Math.abs((out.pinVoltages.plus ?? 0) - (out.pinVoltages.minus ?? 0));
+        if (voltage > 1) {
+          const propFreq = Number(part.properties.frequency);
+          active.push({
+            id: part.id,
+            voltage,
+            freqHz: Number.isFinite(propFreq) && propFreq > 0 ? propFreq : undefined,
+          });
+        }
+      }
+      syncBuzzerAudio(active);
+    };
+
+    updateBuzzers();
+    const unsub = useCircuitStore.subscribe(updateBuzzers);
+    return () => {
+      unsub();
+      stopAllBuzzerAudio();
+    };
+  }, []);
 
   useEffect(() => {
     pathnameRef.current = pathname;
@@ -614,6 +667,21 @@ export const ActiveWorkspaceShell: React.FC<{
           )}
       </main>
       <ShortcutsModal />
+      {toast && (
+        <div
+          key={toast.id}
+          role="status"
+          aria-live="polite"
+          className={`cb-toast cb-toast--${toast.tone}`}
+        >
+          {toast.tone === "success" ? (
+            <Check size={13} strokeWidth={2.2} aria-hidden="true" />
+          ) : (
+            <AlertCircle size={13} strokeWidth={2} aria-hidden="true" />
+          )}
+          <span>{toast.message}</span>
+        </div>
+      )}
     </div>
   );
 };
