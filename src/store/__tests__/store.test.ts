@@ -229,7 +229,7 @@ describe('CircuitStore, PlacedPart Schema & Geometry', () => {
     expect(devices.length).toBeGreaterThan(0);
     // These footprints follow their artwork rather than the wiring grid.
     const physicalPitch = new Set([
-      'keypad-4x4', 'i2c-lcd-16x2', 'esp32-devkit-v1', 'ultrasonic-distance-sensor',
+      'keypad-4x4', 'i2c-lcd-16x2', 'ssd1306-oled-128x64', 'esp32-devkit-v1', 'ultrasonic-distance-sensor',
       'tilt-sensor', 'soil-moisture-sensor', 'gas-sensor-module', 'light-bulb',
       'positional-micro-servo', 'flex-sensor',
     ]);
