@@ -1,7 +1,7 @@
 import { randomBytes } from "node:crypto";
 import { auth } from "../../../../utils/auth";
 import { rateLimit, rateLimitResponse, trustedRequestOrigin } from "../../../../lib/apiSecurity";
-import { sendAuthEmail } from "../../../../lib/auth-email";
+import { renderAccountDeletionEmailHtml, sendAuthEmail } from "../../../../lib/auth-email";
 import { withApiFailure } from "../../../../lib/apiFailure";
 
 async function sendDeletionCode(request: Request) {
@@ -18,7 +18,18 @@ async function sendDeletionCode(request: Request) {
   const identifier = `delete-account-${token}`;
   try {
     if (!await internalAdapter.createVerificationValue({ identifier, value: session.user.id, expiresAt: new Date(Date.now() + 10 * 60_000) })) throw new Error("Could not store deletion code.");
-    await sendAuthEmail(session.user.email, "Confirm your Cirkit account deletion", `Your account deletion confirmation code is: ${token}\n\nEnter this code in your account settings only if you intend to permanently delete your account. It expires in 10 minutes.`);
+    const requestedAt = `${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC`;
+    const html = renderAccountDeletionEmailHtml({
+      email: session.user.email,
+      requestedAt,
+      token,
+    });
+    await sendAuthEmail(
+      session.user.email,
+      "Confirm your Cirkit account deletion",
+      `Your account deletion confirmation code is: ${token}\n\nEnter this code in your account settings only if you intend to permanently delete your account. It expires in 10 minutes.`,
+      html
+    );
     return Response.json({ success: true });
   } catch {
     await internalAdapter.deleteVerificationByIdentifier(identifier).catch(() => undefined);

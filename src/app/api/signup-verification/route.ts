@@ -1,6 +1,6 @@
 import { auth } from "../../../utils/auth";
 import { rateLimitSignup, rateLimitResponse, trustedRequestOrigin } from "../../../lib/apiSecurity";
-import { generateSignupChallenge, generateSignupCode, isSignupChallenge, sendAuthEmail, signupCodeDigest, signupCodeIdentifier, SIGNUP_CODE_LIFETIME } from "../../../lib/auth-email";
+import { generateSignupChallenge, generateSignupCode, isSignupChallenge, renderOtpEmailHtml, sendAuthEmail, signupCodeDigest, signupCodeIdentifier, SIGNUP_CODE_LIFETIME } from "../../../lib/auth-email";
 import { signupLegalRecord } from "../../../lib/legal";
 import { withApiFailure } from "../../../lib/apiFailure";
 
@@ -23,7 +23,30 @@ async function sendVerification(request: Request) {
     await internalAdapter.createVerificationValue({ identifier, value: signupCodeDigest(identifier, code, secret), expiresAt: new Date(Date.now() + SIGNUP_CODE_LIFETIME * 1000) });
     // The adapter's lookup also runs its throttled expired-verification cleanup.
     if (!await internalAdapter.findVerificationValue(identifier)) throw new Error("Could not store verification code.");
-    await sendAuthEmail(email, "Your Cirkit verification code", `Your Cirkit verification code is: ${code}\n\nEnter this 6-digit code on the signup page to create your account. It expires in 10 minutes. If you did not request it, ignore this email.`);
+    const appOrigin = (process.env.BETTER_AUTH_URL || new URL(request.url).origin).replace(/\/$/, "");
+    const rawUserAgent = request.headers.get("user-agent") || "Unknown device";
+    const device = rawUserAgent.length > 64 ? `${rawUserAgent.slice(0, 61)}...` : rawUserAgent;
+    const city = request.headers.get("x-vercel-ip-city") || request.headers.get("cf-ipcity");
+    const country = request.headers.get("x-vercel-ip-country") || request.headers.get("cf-ipcountry");
+    const location = [city, country].filter(Boolean).join(", ") || "Unknown";
+    const forwardedFor = request.headers.get("x-forwarded-for");
+    const ipAddress = forwardedFor?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim() || "Unknown";
+    const time = `${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC`;
+    const html = renderOtpEmailHtml({
+      otpCode: code,
+      device,
+      location,
+      ipAddress,
+      time,
+      verifyUrl: `${appOrigin}/signup`,
+      secureUrl: `${appOrigin}/login`,
+    });
+    await sendAuthEmail(
+      email,
+      "Your Cirkit verification code",
+      `Your Cirkit verification code is: ${code}\n\nEnter this 6-digit code on the signup page to create your account. It expires in 10 minutes. If you did not request it, ignore this email.`,
+      html
+    );
     if (isSignupChallenge(body.previousChallenge)) {
       const previous = signupCodeIdentifier(email, body.previousChallenge, secret);
       await internalAdapter.consumeVerificationValue(previous);
