@@ -1,16 +1,27 @@
 import { auth } from "../../../utils/auth";
-import { rateLimitSignup, rateLimitResponse, trustedRequestOrigin } from "../../../lib/apiSecurity";
+import { rateLimit, rateLimitSignup, rateLimitResponse, trustedRequestOrigin } from "../../../lib/apiSecurity";
 import { generateSignupChallenge, generateSignupCode, isSignupChallenge, renderOtpEmailHtml, sendAuthEmail, signupCodeDigest, signupCodeIdentifier, SIGNUP_CODE_LIFETIME } from "../../../lib/auth-email";
 import { signupLegalRecord } from "../../../lib/legal";
 import { withApiFailure } from "../../../lib/apiFailure";
+import { readJsonRequestBody } from "../../../utils/requestBody";
 
 async function sendVerification(request: Request) {
   if (!trustedRequestOrigin(request.headers.get("origin"), new URL(request.url).origin, process.env.BETTER_AUTH_URL, process.env.NODE_ENV === "production")) {
     return Response.json({ error: "Request origin is not allowed." }, { status: 403 });
   }
-  const body = await request.json().catch(() => null);
+  const forwardedFor = request.headers.get("x-forwarded-for");
+  const ipAddress = forwardedFor?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim() || "Unknown";
+  // Only apply per-IP limiting when a proxy supplied a real client IP;
+  // avoid collapsing headerless requests into one shared "Unknown" bucket.
+  if (ipAddress !== "Unknown") {
+    const ipRetry = rateLimit("signup-email-ip", ipAddress, 10, 15 * 60_000);
+    if (ipRetry) return rateLimitResponse(ipRetry);
+  }
+  const parsed = await readJsonRequestBody(request, 4096);
+  if (!parsed.ok) return Response.json({ error: parsed.error }, { status: parsed.status });
+  const body = parsed.value as Record<string, unknown> | null;
   const email = typeof body?.email === "string" ? body.email.trim().toLowerCase() : "";
-  if (!signupLegalRecord(body) || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  if (!body || !signupLegalRecord(body) || email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     return Response.json({ error: "Enter a valid email and accept the current Terms of Service." }, { status: 400 });
   }
   const retry = rateLimitSignup("email", email);
@@ -29,8 +40,6 @@ async function sendVerification(request: Request) {
     const city = request.headers.get("x-vercel-ip-city") || request.headers.get("cf-ipcity");
     const country = request.headers.get("x-vercel-ip-country") || request.headers.get("cf-ipcountry");
     const location = [city, country].filter(Boolean).join(", ") || "Unknown";
-    const forwardedFor = request.headers.get("x-forwarded-for");
-    const ipAddress = forwardedFor?.split(",")[0]?.trim() || request.headers.get("x-real-ip")?.trim() || "Unknown";
     const time = `${new Date().toISOString().replace("T", " ").slice(0, 16)} UTC`;
     const html = renderOtpEmailHtml({
       otpCode: code,

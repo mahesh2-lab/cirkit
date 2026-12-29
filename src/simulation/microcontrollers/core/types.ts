@@ -60,6 +60,8 @@ export interface FirmwareArtifactMetadata {
   sramBytesUsed?: number;
   sramBytesMax?: number;
   compiledAt?: string;
+  /** Base64 application ELF, stripped of debug data, for BLE symbol interception. */
+  esp32Elf?: string;
 }
 
 export interface FirmwareArtifact {
@@ -213,6 +215,7 @@ export interface BoardDefinition {
     password: string;
     internetAccess: boolean;
     relayUrl?: string;
+    bleEnabled?: boolean;
   };
 }
 
@@ -322,6 +325,7 @@ export interface MicrocontrollerRuntime {
   readonly clockDomain: SimulationClockDomain;
   loadFirmware(firmware: FirmwareArtifact | string): void;
   initialize(): void;
+  phoneCommand?(command: import('../esp32/phoneProtocol').PhoneCommand): import('../esp32/phoneProtocol').PhoneResult;
   configureWifiSimulation?(config: NonNullable<BoardDefinition['wifiSimulation']>): void;
   start?(): void;
   executeCycles(maxCycles: number): McuExecutionSliceResult;

@@ -25,6 +25,7 @@ export interface McuWifiSimulationConfig {
   password: string;
   internetAccess: boolean;
   relayUrl?: string;
+  bleEnabled?: boolean;
 }
 
 export interface McuInstructionStepParams {
@@ -56,6 +57,7 @@ export interface McuExecutionSession {
   stepInstruction(
     params: McuInstructionStepParams
   ): Promise<McuExecutionSliceResult>;
+  phoneCommand?(command: import('../microcontrollers/esp32/phoneProtocol').PhoneCommand): Promise<import('../microcontrollers/esp32/phoneProtocol').PhoneResult>;
   sendSerialRx(bytes: number[]): Promise<void>;
   pause(): Promise<void>;
   resume(): Promise<void>;

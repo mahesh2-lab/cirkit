@@ -8,7 +8,10 @@ import type {
 } from '../microcontrollers/core/types';
 import type { McuWifiSimulationConfig } from './McuExecutionSession';
 
+import type { PhoneCommand, PhoneResult } from '../microcontrollers/esp32/phoneProtocol';
+
 export type McuWorkerRequest =
+  | { type: 'phone'; requestId: number; command: PhoneCommand }
   | {
       type: 'init';
       requestId: number;
@@ -77,6 +80,7 @@ export type McuWorkerRequest =
     };
 
 export type McuWorkerResponse =
+  | { type: 'phone'; requestId: number; result: PhoneResult }
   | {
       type: 'ack';
       requestId: number;

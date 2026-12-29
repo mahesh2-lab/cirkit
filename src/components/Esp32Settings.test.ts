@@ -7,6 +7,7 @@ import { useCircuitStore } from "../store/useCircuitStore";
 import type { PlacedPart } from "../types/circuit";
 import { normalizeEsp32WifiConfig } from "../simulation/microcontrollers/esp32/wifiConfig";
 import { Esp32SettingsDialog } from "./Esp32Settings";
+import { VirtualPhone } from "./VirtualPhone";
 import { PropertyInspector } from "./PropertyInspector";
 
 vi.mock("zustand", async importOriginal => {
@@ -48,6 +49,7 @@ it("shows the settings and only reveals the relay configuration when internet is
   expect(offline).toContain("Wi-Fi SSID");
   expect(offline).toContain("Test AP");
   expect(offline).toContain("Save settings");
+  expect(offline).toContain("Bluetooth Low Energy");
   expect(offline).not.toContain("Relay WebSocket URL");
   const online = renderToStaticMarkup(createElement(Esp32SettingsDialog, {
     part: { ...board, properties: { ...board.properties, wifiInternetAccess: true } }, onClose: vi.fn(),
@@ -64,4 +66,15 @@ it("validates settings using the same rules as the ESP32 runtime", () => {
   expect(() => normalizeEsp32WifiConfig({ ...offline, internetAccess: true })).toThrow(/WebSocket/);
   expect(() => normalizeEsp32WifiConfig({ ...offline, internetAccess: true, relayUrl: "https://example.com" })).toThrow(/ws:\/\//);
   expect(normalizeEsp32WifiConfig({ ...offline, internetAccess: true, relayUrl: "wss://example.com" }).relayUrl).toBe("wss://example.com");
+});
+
+it("offers an optional phone and all four wireless apps", () => {
+  const store = useCircuitStore.getState();
+  store.setDevices(validateDevicesRegistry(registry).devices);
+  useCircuitStore.setState({ parts: [board], selectedPartIds: [board.id] });
+  const inspector = renderToStaticMarkup(createElement(PropertyInspector, { onOpenPhone: vi.fn() }));
+  expect(inspector).toContain("Virtual phone");
+  expect(inspector).not.toContain("BLE scanner");
+  const phone = renderToStaticMarkup(createElement(VirtualPhone, { part: board, onClose: vi.fn() }));
+  for (const app of ["BLE scanner", "TCP terminal", "HTTP client", "Control pad"]) expect(phone).toContain(app);
 });

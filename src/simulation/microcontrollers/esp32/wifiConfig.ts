@@ -21,6 +21,10 @@ export function normalizeEsp32WifiConfig(config: Esp32WifiConfig): Esp32WifiConf
     if (parsed.protocol !== 'ws:' && parsed.protocol !== 'wss:') {
       throw new Error('Wi-Fi relay URL must use ws:// or wss://.');
     }
+    const isLoopback = parsed.hostname === 'localhost' || parsed.hostname === '127.0.0.1' || parsed.hostname === '[::1]';
+    if (parsed.protocol === 'ws:' && process.env.NODE_ENV === 'production' && !isLoopback) {
+      throw new Error('Wi-Fi relay URL must use wss:// in production.');
+    }
   }
-  return { ssid, password, internetAccess: config.internetAccess, relayUrl };
+  return { ...config, ssid, password, internetAccess: config.internetAccess, relayUrl };
 }

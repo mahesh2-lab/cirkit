@@ -164,6 +164,7 @@ export function limitProjectName(name: string) {
 }
 
 export class InvalidProjectError extends Error {}
+export class ProjectQuotaError extends Error {}
 
 export const MAX_PROJECT_REQUEST_BYTES = 1_000_000;
 

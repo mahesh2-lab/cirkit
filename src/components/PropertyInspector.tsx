@@ -14,6 +14,7 @@ import {
   parseValueWithUnit,
 } from "../utils/units";
 import { PanelSkeleton } from "./ui/CircuitLoader";
+import { Smartphone } from "lucide-react";
 import { Esp32SettingsButton } from "./Esp32Settings";
 
 interface NumericPropertyFieldProps {
@@ -185,7 +186,7 @@ const NumericPropertyField: React.FC<NumericPropertyFieldProps> = ({
   );
 };
 
-export const PropertyInspector: React.FC = React.memo(() => {
+export const PropertyInspector: React.FC<{ onOpenPhone?: (partId: string) => void }> = React.memo(({ onOpenPhone }) => {
   const selectedCount = useCircuitStore((s) => s.selectedPartIds.length);
   const singleSelectedId = useCircuitStore((s) =>
     s.selectedPartIds.length === 1 ? s.selectedPartIds[0] : null,
@@ -388,7 +389,7 @@ export const PropertyInspector: React.FC = React.memo(() => {
         </div>
 
         {def.properties.map((schema) => {
-          if (def.id === "esp32-devkit-v1" && schema.id.startsWith("wifi")) return null;
+          if (def.id === "esp32-devkit-v1" && (schema.id.startsWith("wifi") || schema.id === "bleEnabled")) return null;
           if (
             def.model === "batteryPack" &&
             schema.id === "switchOn" &&
@@ -476,7 +477,12 @@ export const PropertyInspector: React.FC = React.memo(() => {
           return null;
         })}
 
-        {def.id === "esp32-devkit-v1" && <Esp32SettingsButton key={part.id} part={part} disabled={isSimulating} />}
+        {def.id === "esp32-devkit-v1" && <>
+          <Esp32SettingsButton key={part.id} part={part} disabled={isSimulating} />
+          {onOpenPhone && <button type="button" className="cb-file-btn cb-esp32-settings-button" onClick={() => onOpenPhone(part.id)}>
+            <Smartphone size={14} /> Virtual phone
+          </button>}
+        </>}
 
         {microcontrollerRegistry.isMicrocontrollerDevice(def.id) && (
           <button

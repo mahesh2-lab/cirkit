@@ -8,7 +8,7 @@ import path from "node:path";
 import { randomUUID } from "node:crypto";
 import { type Device, Prisma, PrismaClient } from "@prisma/client";
 import { getDevicePins, validateDevicesRegistry } from "../registry/deviceLoader";
-import { InvalidProjectError, limitProjectName, MAX_PROJECT_NAME_LENGTH, projectPartForStorage, validateProjectJson } from "../utils/storage";
+import { InvalidProjectError, ProjectQuotaError, limitProjectName, MAX_PROJECT_NAME_LENGTH, projectPartForStorage, validateProjectJson } from "../utils/storage";
 import { WIRE_JUNCTION_DEVICE, WIRE_JUNCTION_DEVICE_ID } from "../utils/wireJunction";
 import type {
   DeviceDefinition,
@@ -364,11 +364,13 @@ export async function projectPreviewPage(userId: string, params: URLSearchParams
 }
 
 export async function listProjectsFromDb(
-  userId: string
+  userId: string, page = 0
 ): Promise<DbProjectRecord[]> {
   const projects = await prisma.project.findMany({
     where: { userId },
-    orderBy: { updatedAt: "desc" },
+    orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+    skip: page * 20,
+    take: 21,
   });
   return projects.map(rowToProject);
 }
@@ -401,14 +403,13 @@ export async function createProjectInDb(input: {
   project: SavedProject;
   provenance?: { license: ProjectLicense; forkedFromId: string | null; forkedFromOwnerName: string | null; moderatedAt?: Date | null };
 }): Promise<DbProjectRecord> {
-  const project = await prisma.project.create({
-    data: {
-      id: randomUUID(),
-      userId: input.userId,
-      ...projectRecordData(input.project),
-      ...input.provenance,
-    },
-  });
+  const data = projectRecordData(input.project);
+  const project = await prisma.$transaction(async tx => {
+    if (await tx.project.count({ where: { userId: input.userId } }) >= 100) {
+      throw new ProjectQuotaError("Project limit reached. Delete an unused project before creating another.");
+    }
+    return tx.project.create({ data: { id: randomUUID(), userId: input.userId, ...data, ...input.provenance } });
+  }, { isolationLevel: Prisma.TransactionIsolationLevel.Serializable });
   return rowToProject(project);
 }
 

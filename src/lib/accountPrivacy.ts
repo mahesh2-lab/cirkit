@@ -18,6 +18,7 @@ export async function exportAccountData(userId: string) {
             forkedFromId: true, forkedFromOwnerName: true, updatedAt: true,
           },
           orderBy: { updatedAt: "desc" },
+          take: 100,
         },
         betaSettings: { select: { enabled: true, options: true } },
         consentRecords: { select: { purpose: true, policyVersion: true, granted: true, createdAt: true } },

@@ -3,6 +3,16 @@ export class WasmEmulator {
   free(): void;
   load_default_rom(): void;
   load_firmware(data: Uint8Array): void;
+  load_app_elf(data: Uint8Array): void;
+  set_panic_intercept(enabled: boolean): void;
+  ble_scan(enabled: boolean): void;
+  ble_connect(address: Uint8Array): void;
+  ble_disconnect(connection: number): void;
+  ble_att_send(connection: number, pdu: Uint8Array): void;
+  ble_event_drain(): Uint8Array;
+  net_tcp_connect(port: number): number;
+  net_tcp_send(id: number, data: Uint8Array): void;
+  net_tcp_close(id: number, abort: boolean): void;
   set_wifi_config(ssid: string, password: string): void;
   net_enable(on: boolean): void;
   net_event_drain(): Uint8Array;

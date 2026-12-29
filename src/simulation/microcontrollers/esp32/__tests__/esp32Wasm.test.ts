@@ -165,4 +165,48 @@ void loop() {
       readUntil('SPI_RX:FF');
     } finally { runtime.dispose(); }
   }, 360_000);
+  it.runIf(process.env.CIRKIT_TEST_ESP32_FIRMWARE === 'true')('virtual phone discovers and connects to real BLE firmware', async () => {
+    const compiled = await defaultEsp32ArduinoCompiler.compile({
+      boardId: ESP32_DEVKIT_V1_BOARD.id, toolchainId: 'arduino-cli-esp32',
+      targetId: ESP32_DEVKIT_V1_BOARD.fqbn, libraries: [],
+      files: [{ name: 'sketch.ino', content: `#include <BLEDevice.h>
+#include <BLEServer.h>
+void setup() {
+  BLEDevice::init("Cirkit BLE");
+  auto server = BLEDevice::createServer();
+  auto service = server->createService("1234");
+  auto characteristic = service->createCharacteristic("5678", BLECharacteristic::PROPERTY_READ | BLECharacteristic::PROPERTY_WRITE);
+  characteristic->setValue("hello");
+  service->start();
+  BLEDevice::getAdvertising()->addServiceUUID("1234");
+  BLEDevice::startAdvertising();
+}
+void loop() { delay(20); }` }],
+    });
+    expect(compiled.ok, compiled.stderr).toBe(true);
+    expect(compiled.artifact?.metadata?.esp32Elf).toBeTruthy();
+    const runtime = new ESP32Runtime(ESP32_DEVKIT_V1_BOARD);
+    try {
+      runtime.configureWifiSimulation({ ssid: 'Cirkit-ESP32', password: '', internetAccess: false, bleEnabled: true });
+      runtime.loadFirmware(compiled.artifact!);
+      runtime.phoneCommand({ type: 'scan', enabled: true });
+      let device: number[] | undefined;
+      for (let i = 0; i < 10000 && !device; i++) {
+        expect(runtime.executeCycles(250000).runtimeError).toBeUndefined();
+        for (const event of runtime.phoneCommand({ type: 'poll' }).events) {
+          if (event.type === 'advertisement' && event.connectable) device = event.address;
+        }
+      }
+      expect(device).toBeDefined();
+      runtime.phoneCommand({ type: 'bleConnect', address: device! });
+      let connection: number | undefined;
+      for (let i = 0; i < 3000 && connection === undefined; i++) {
+        expect(runtime.executeCycles(250000).runtimeError).toBeUndefined();
+        for (const event of runtime.phoneCommand({ type: 'poll' }).events) {
+          if (event.type === 'bleConnected' && event.status === 0) connection = event.connection;
+        }
+      }
+      expect(connection).toBeDefined();
+    } finally { runtime.dispose(); }
+  }, 360000);
 });

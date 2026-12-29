@@ -25,6 +25,10 @@ export async function POST(request: Request): Promise<NextResponse> {
       );
     }
 
+    if (process.env.NODE_ENV !== 'development') {
+      return NextResponse.json({ ok: false, error: 'Only preinstalled libraries are available in this deployment.' }, { status: 403 });
+    }
+
     const retry = rateLimit('mcu-lib-install', session.user.id, 10);
     if (retry) return rateLimitResponse(retry);
 

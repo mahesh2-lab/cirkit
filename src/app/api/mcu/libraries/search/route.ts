@@ -40,6 +40,9 @@ export async function GET(request: Request): Promise<NextResponse> {
 
   let runnerSearched = false;
   try {
+    if (process.env.NODE_ENV !== 'development') {
+      return NextResponse.json({ results: merged.filter(item => item.preinstalled).slice(0, 15), source: 'catalog' }, { headers: { 'Cache-Control': 'private, no-store' } });
+    }
     const config = compilerRunnerConfig();
     const remoteResults = await searchLibrariesRemotely(config, query);
     runnerSearched = remoteResults.length > 0;

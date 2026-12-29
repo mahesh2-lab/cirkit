@@ -70,6 +70,19 @@ export function registerActiveSimulationScheduler(
   activeScheduler = scheduler;
 }
 
+export async function sendEsp32PhoneCommand(partId: string, command: import('../simulation/microcontrollers/esp32/phoneProtocol').PhoneCommand) {
+  if (!activeScheduler) throw new Error('Start simulation first.');
+  return activeScheduler.phoneCommand(partId, command);
+}
+
+function requiresBleSymbols(part: PlacedPart): boolean {
+  return part.deviceId === 'esp32-devkit-v1' && part.properties.bleEnabled === true;
+}
+
+function hasBleSymbols(artifact: FirmwareArtifact | null): boolean {
+  return typeof artifact?.metadata?.esp32Elf === 'string' && artifact.metadata.esp32Elf.length > 0;
+}
+
 function resolvePartBoardAndToolchain(part: PlacedPart | undefined): {
   board?: BoardDefinition;
   toolchain?: ToolchainTargetDefinition;
@@ -430,7 +443,18 @@ export const useArduinoStore = create<ArduinoStoreState>((set, get) => ({
               }
             : null);
 
-        if (!body.ok || !artifact) {
+        const missingBleSymbols = body.ok && artifact && requiresBleSymbols(part) && !hasBleSymbols(artifact);
+        if (missingBleSymbols) {
+          body.ok = false;
+          body.artifact = null;
+          body.diagnostics = [...(body.diagnostics ?? []), {
+            file: files[0]?.name ?? 'sketch.ino',
+            line: 1, column: 1, severity: 'error',
+            message: 'ESP32 compiler returned flash firmware without BLE application symbols. Refresh the ESP32 compiler image, then compile again.',
+          }];
+        }
+
+        if (!body.ok || !artifact || missingBleSymbols) {
           set((s) => ({
             compileByPart: {
               ...s.compileByPart,
@@ -442,7 +466,7 @@ export const useArduinoStore = create<ArduinoStoreState>((set, get) => ({
                 lastResult: body,
                 diagnostics: body.diagnostics,
                 errorMessage:
-                  body.diagnostics[0]?.message ?? 'Firmware compilation failed.',
+                  (missingBleSymbols ? body.diagnostics[body.diagnostics.length - 1]?.message : body.diagnostics[0]?.message) ?? 'Firmware compilation failed.',
               },
             },
             activeRightTab: 'diagnostics',
@@ -518,6 +542,7 @@ export const useArduinoStore = create<ArduinoStoreState>((set, get) => ({
       const cached = get().getCachedArtifactForPart(part);
       if (
         cached.artifact &&
+        (!requiresBleSymbols(part) || hasBleSymbols(cached.artifact)) &&
         (cached.hash === currentHash || (libraries.length === 0 && cached.hash === legacyHash))
       ) {
         continue;
@@ -528,7 +553,8 @@ export const useArduinoStore = create<ArduinoStoreState>((set, get) => ({
         const artifact = saved && parseCompiledArtifactFromPart({
           ...part, properties: { [COMPILED_ARTIFACT_PROP]: saved },
         }, board);
-        if (artifact && artifact.metadata?.hash === currentHash && artifact.boardId === board.id) {
+        if (artifact && artifact.metadata?.hash === currentHash && artifact.boardId === board.id &&
+          (!requiresBleSymbols(part) || hasBleSymbols(artifact))) {
           set(s => ({ compileByPart: {
             ...s.compileByPart,
             [part.id]: { ...EMPTY_COMPILE_STATE, artifact, compiledHash: currentHash,

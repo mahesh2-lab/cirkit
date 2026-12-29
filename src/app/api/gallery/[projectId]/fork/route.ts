@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { createProjectInDb, getPublicProjectFromDb } from "../../../../../lib/db";
 import { getCurrentSession } from "../../../../../utils/auth";
 import { rateLimit, rateLimitResponse } from "../../../../../lib/apiSecurity";
-import { InvalidProjectError, limitProjectName, serializeProject } from "../../../../../utils/storage";
+import { InvalidProjectError, ProjectQuotaError, limitProjectName, serializeProject } from "../../../../../utils/storage";
 import { canRemix } from "../../../../../lib/projectLicensing";
 import { recordUserActivity } from "../../../../../lib/retention";
 
@@ -43,6 +43,7 @@ export async function POST(_request: Request, { params }: RouteContext) {
     void recordUserActivity(session.user.id, "remix");
     return NextResponse.json({ ok: true, project }, { status: 201 });
   } catch (error) {
+    if (error instanceof ProjectQuotaError) return NextResponse.json({ error: error.message }, { status: 409 });
     if (error instanceof InvalidProjectError) {
       return NextResponse.json({ error: "Invalid circuit data." }, { status: 400 });
     }

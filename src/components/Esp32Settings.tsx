@@ -28,6 +28,7 @@ export function Esp32SettingsDialog({ part, onClose }: { part: PlacedPart; onClo
     ssid: String(part.properties.wifiSsid ?? defaults?.ssid ?? ""),
     password: String(part.properties.wifiPassword ?? defaults?.password ?? ""),
     internetAccess: part.properties.wifiInternetAccess === true,
+    bleEnabled: part.properties.bleEnabled === true,
     relayUrl: String(part.properties.wifiRelayUrl ?? defaults?.relayUrl ?? ""),
   }));
   const [error, setError] = useState("");
@@ -42,6 +43,7 @@ export function Esp32SettingsDialog({ part, onClose }: { part: PlacedPart; onClo
     try {
       const config = normalizeEsp32WifiConfig(draft);
       const values = {
+        bleEnabled: config.bleEnabled === true,
         wifiSsid: config.ssid,
         wifiPassword: config.password,
         wifiInternetAccess: config.internetAccess,
@@ -92,6 +94,14 @@ export function Esp32SettingsDialog({ part, onClose }: { part: PlacedPart; onClo
               <small className="cb-prop-help">Use the URL provided by your ESP32 relay, including its access token.</small>
             </div>
           )}
+        </div>
+        <div className="cb-esp32-network-option">
+          <label className="cb-prop-check">
+            <span>Bluetooth Low Energy (BLE)</span>
+            <input type="checkbox" checked={draft.bleEnabled === true}
+              onChange={event => setDraft({ ...draft, bleEnabled: event.target.checked })} />
+          </label>
+          <small className="cb-prop-help">Connect the virtual phone to BLE advertising firmware. Requires a fresh compile with application symbols.</small>
         </div>
         {error && <p className="cb-prop-error" role="alert">{error}</p>}
         <div className="cb-esp32-settings-actions">

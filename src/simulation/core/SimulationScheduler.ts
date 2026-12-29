@@ -462,6 +462,14 @@ export class SimulationScheduler {
     return solved;
   }
 
+  async phoneCommand(partId: string, command: import('../microcontrollers/esp32/phoneProtocol').PhoneCommand) {
+    const mcu = this.mcus.get(partId);
+    if (!this.running || !mcu?.firmwareLoaded || mcu.runtimeError || mcu.heldInReset || !mcu.client.phoneCommand) {
+      throw new Error('Start simulation with compiled ESP32 firmware first.');
+    }
+    return mcu.client.phoneCommand(command);
+  }
+
   enqueueSerialInput(partId: string, text: string): void {
     const mcu = this.mcus.get(partId);
     if (!mcu || text.length === 0) return;
@@ -596,6 +604,7 @@ export class SimulationScheduler {
             internetAccess: typeof part.properties.wifiInternetAccess === 'boolean'
               ? part.properties.wifiInternetAccess
               : board.wifiSimulation.internetAccess,
+            bleEnabled: part.properties.bleEnabled === true,
             relayUrl: typeof part.properties.wifiRelayUrl === 'string'
               ? part.properties.wifiRelayUrl
               : board.wifiSimulation.relayUrl,

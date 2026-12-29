@@ -41,7 +41,7 @@ export const ESP32_DEVKIT_V1_BOARD: BoardDefinition = {
   availablePeripherals:{
     gpio:'emulated', adc:'emulated', pwm:'emulated', uart:'partial',
     i2c:'partial', spi:'partial', timers:'emulated', interrupts:'emulated',
-    wifi:'partial', ble:'unsupported', dac:'unsupported', touch:'unsupported',
+    wifi:'partial', ble:'partial', dac:'unsupported', touch:'unsupported',
   },
   wifiSimulation:{ssid:'Cirkit-ESP32',password:'',internetAccess:false,relayUrl:''},
   electrical:{logicHighV:3.3,logicLowMaxV:0.825,logicHighMinV:2.475,outputImpedanceOhms:40,pullUpImpedanceOhms:45_000,pullDownImpedanceOhms:45_000,inputHiZImpedanceOhms:1e8,maxPinCurrentA:0.012,builtInLedPinId:'d2',primaryVccPinId:'3v3',groundPinIds:['gnd1','gnd2','gnd3'],powerRails:[{pinId:'3v3',nominalVoltage:3.3,impedanceOhms:0.2,kind:'power'},{pinId:'vin',nominalVoltage:5,impedanceOhms:0.2,kind:'power'},{pinId:'en',nominalVoltage:3.3,impedanceOhms:10_000,kind:'reset',pullUpImpedanceOhms:10_000}]},

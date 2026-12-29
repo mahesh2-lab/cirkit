@@ -7579,6 +7579,12 @@
           "label": "Relay WebSocket URL",
           "default": "",
           "description": "Paste the relay URL, including its token, such as ws://127.0.0.1:8787/?token=…"
+        },
+        {
+          "type": "boolean",
+          "id": "bleEnabled",
+          "label": "Bluetooth Low Energy",
+          "default": false
         }
       ]
     },

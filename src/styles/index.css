@@ -11599,3 +11599,261 @@ dialog.cb-arduino-library-backdrop::backdrop {
   padding-top: 14px;
   border-top: 1px solid var(--border-subtle);
 }
+/* Compact, independent smartphone UI. The chassis stays still while apps scroll. */
+.cb-virtual-phone {
+  position: absolute;
+  right: 24px;
+  top: 22px;
+  z-index: 30;
+  width: min(300px, calc(100% - 40px));
+  height: min(636px, calc(100% - 53px));
+  min-height: 0;
+  color: #172521;
+  font-family: inherit;
+  font-size: 12px;
+  isolation: isolate;
+}
+.cb-phone-case {
+  position: relative;
+  height: 100%;
+  box-sizing: border-box;
+  border-radius: 37px;
+  padding: 7px;
+  border: 2px solid #606764;
+  background: #0c1010;
+  box-shadow: 0 0 0 1px #292c2b, inset 0 0 0 1px #252b29, 0 16px 38px #10262036, 0 3px 9px #0003;
+}
+.cb-phone-screen {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  border-radius: 28px;
+  overflow: hidden;
+  background: #f5f7f6;
+  color: #142521;
+}
+.cb-phone-screen--launcher {
+  color: #f3fff8;
+  background:
+    radial-gradient(ellipse at 102% 14%, #a2eec4 0 12%, transparent 41%),
+    linear-gradient(138deg, transparent 43%, #398b7c 43.4% 61%, transparent 61.3%),
+    linear-gradient(148deg, #173e4a 0%, #0a554d 42%, #092c30 70%, #12272c 100%);
+}
+.cb-phone-camera {
+  position: absolute;
+  top: 8px;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  z-index: 2;
+  background: radial-gradient(circle at 35% 31%, #293a56 0 13%, #101a25 24%, #050709 60%);
+  box-shadow: 0 0 0 1px #0c1213;
+  pointer-events: none;
+}
+.cb-virtual-phone button { font: inherit; cursor: pointer; }
+.cb-virtual-phone button:focus-visible, .cb-virtual-phone input:focus-visible, .cb-virtual-phone select:focus-visible { outline: 2px solid #20916d; outline-offset: 2px; }
+.cb-virtual-phone button:disabled { opacity: .46; cursor: default; }
+.cb-phone-close {
+  position: absolute;
+  z-index: 5;
+  right: -11px;
+  top: -9px;
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  border-radius: 50%;
+  border: 1px solid #d5dcd8;
+  background: #fff;
+  color: #24352e;
+  box-shadow: 0 2px 8px #16282222;
+}
+.cb-phone-close:hover { background: #e9f0ec; }
+.cb-phone-volume {
+  position: absolute;
+  right: -5px;
+  top: 19%;
+  width: 4px;
+  height: 52px;
+  border-radius: 0 3px 3px 0;
+  background: linear-gradient(90deg,#3c4341,#69706c);
+}
+.cb-phone-power {
+  position: absolute;
+  z-index: 3;
+  right: -6px;
+  top: 34%;
+  width: 7px;
+  height: 32px;
+  padding: 0;
+  color: transparent;
+  background: #626a67;
+  border: 0;
+  border-radius: 0 3px 3px 0;
+}
+.cb-phone-power::after { content: ""; position: absolute; inset: -5px -8px -5px -4px; }
+.cb-phone-power:hover { background: #8b988e; }
+.cb-phone-status {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex: 0 0 34px;
+  padding: 3px 15px 0;
+  font-weight: 600;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+.cb-phone-status-icons, .cb-phone-status-icons > span { display: flex; align-items: center; gap: 4px; }
+.cb-phone-main { display: flex; flex-direction: column; min-height: 0; flex: 1; }
+.cb-phone-main[hidden], .cb-phone-app-body[hidden] { display: none; }
+.cb-phone-launcher, .cb-phone-lock-screen {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  flex-direction: column;
+  padding: 18px 13px 12px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.cb-phone-home-clock { display: flex; flex-direction: column; margin: 9px 6px 18px; gap: 4px; }
+.cb-phone-clock { font-size: clamp(30px, 4vw, 44px); font-weight: 450; letter-spacing: -2.5px; line-height: 1.05; font-variant-numeric: tabular-nums; }
+.cb-phone-date { font-size: 12px; color: #e2f6ed; font-weight: 500; }
+.cb-phone-simulation {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: #e4fff312;
+  border: 1px solid #e5fff32b;
+  box-shadow: inset 0 1px 0 #ffffff0d;
+  border-radius: 16px;
+  padding: 12px;
+}
+.cb-phone-simulation strong, .cb-phone-simulation small { display: block; overflow-wrap: anywhere; }
+.cb-phone-simulation strong { font-size: 13px; font-weight: 600; }
+.cb-phone-simulation small { color: #c6ded6; font-size: 10px; margin-top: 3px; }
+.cb-phone-simulation-dot { width: 9px; height: 9px; flex: 0 0 9px; border-radius: 50%; background: #95a39f; }
+.cb-phone-simulation-dot.is-running { background: #6ee7b7; box-shadow: 0 0 0 4px #6ee7b722; }
+.cb-phone-apps {
+  margin-top: auto;
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+  padding: 40px 0 6px;
+}
+.cb-phone-apps button {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 7px;
+  padding: 0;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: #fff;
+  text-align: center;
+}
+.cb-phone-app-icon {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  color: #fff;
+  box-shadow: inset 0 1px 0 #ffffff30, 0 3px 9px #0002;
+  flex-shrink: 0;
+}
+.cb-phone-apps button:hover .cb-phone-app-icon { filter: brightness(1.15); }
+.cb-phone-apps button:active .cb-phone-app-icon { transform: scale(.93); }
+.cb-phone-app-icon--ble { background: linear-gradient(145deg,#5682f0,#285bc8); }
+.cb-phone-app-icon--tcp { background: linear-gradient(145deg,#454e60,#1e273c); }
+.cb-phone-app-icon--http { background: linear-gradient(145deg,#63bca5,#18816b); }
+.cb-phone-app-icon--controls { background: linear-gradient(145deg,#f0aa59,#c86b2c); }
+.cb-phone-app-label { font-size: 10px; line-height: 1.25; min-height: 25px; text-shadow: 0 1px 3px #0005; }
+.cb-phone-lock-screen { align-items: center; padding: 45px 16px 16px; gap: 12px; }
+.cb-phone-lock-screen .cb-phone-clock { font-size: 46px; }
+.cb-phone-unlock { margin-top: auto; border: 1px solid #ffffff4d; border-radius: 99px; padding: 11px 18px; display: flex; align-items: center; gap: 6px; color: white; background: #ffffff20; }
+.cb-phone-gesture-area { flex: 0 0 24px; display: flex; align-items: center; justify-content: center; }
+.cb-phone-home { display: grid; place-items: center; padding: 0; width: 112px; height: 22px; border: 0; background: transparent; border-radius: 99px; }
+.cb-phone-home span { width: 92px; height: 4px; border-radius: 99px; background: #21372e; }
+.cb-phone-screen--launcher .cb-phone-home span { background: #f5fff8c9; }
+.cb-phone-heading {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 8px 13px 11px;
+  background: #fbfdfc;
+  border-bottom: 1px solid #dfe6e2;
+  flex-shrink: 0;
+}
+.cb-phone-heading > button { border: 0; background: transparent; color: #263a33; padding: 5px 1px; display: grid; place-items: center; }
+.cb-phone-heading .cb-phone-app-icon { width: 31px; height: 31px; border-radius: 9px; box-shadow: none; }
+.cb-phone-heading strong { display: block; font-size: 15px; font-weight: 650; letter-spacing: -.2px; line-height: 1.3; }
+.cb-phone-heading small { display: block; color: #667872; font-size: 10px; margin-top: 2px; }
+.cb-phone-app-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #becdc5 transparent; padding: 12px; min-height: 0; }
+.cb-phone-content { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.cb-phone-content label { display: grid; gap: 5px; color: #40534a; font-size: 11px; font-weight: 550; }
+.cb-phone-content input, .cb-phone-content select {
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
+  border: 1px solid #d5dfda;
+  background: #fff;
+  border-radius: 9px;
+  padding: 9px 10px;
+  min-height: 36px;
+  color: #172c23;
+  font-size: 12px;
+}
+.cb-phone-content button {
+  border: 1px solid #d7e2dc;
+  color: #243b2e;
+  border-radius: 9px;
+  background: #fff;
+  padding: 8px 10px;
+  min-height: 34px;
+  font-weight: 550;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.cb-phone-content button:hover:not(:disabled) { background: #ebf3ee; }
+.cb-phone-content .cb-phone-primary { background: #16734c; color: #fff; border-color: #16734c; font-weight: 600; }
+.cb-phone-content .cb-phone-primary:hover:not(:disabled) { background: #0e5d3c; }
+.cb-phone-content small { color: #62776c; display: block; font-size: 11px; line-height: 1.4; }
+.cb-phone-section-label { font-size: 11px; text-transform: uppercase; letter-spacing: .45px; color: #64796d; font-weight: 650; }
+.cb-phone-inline, .cb-phone-action-row { display: flex; justify-content: space-between; align-items: center; gap: 7px; }
+.cb-phone-action-row > button { flex: 1; }
+.cb-phone-device-list {
+  display: grid;
+  gap: 1px;
+  border: 1px solid #dce6df;
+  background: #dce6df;
+  border-radius: 12px;
+  overflow: hidden;
+  max-height: 190px;
+  overflow-y: auto;
+}
+.cb-phone-device-list > small { background: #fff; padding: 14px; }
+.cb-phone-device-list button { border: 0; border-radius: 0; text-align: left; justify-content: flex-start; padding: 10px 8px; gap: 6px; }
+.cb-phone-device-icon { width: 29px; height: 29px; display: grid; place-items: center; flex-shrink: 0; color: #2869c6; background: #eaf1ff; border-radius: 10px; }
+.cb-phone-device-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.cb-phone-device-list button > span:nth-last-child(2) { font-size: 10px; color: #66766f; white-space: nowrap; }
+.cb-phone-connected { background: #e6f4eb; border: 1px solid #c9e3d2; border-radius: 12px; display: flex; justify-content: space-between; align-items: center; padding: 8px; gap: 5px; color: #155d3d; }
+.cb-phone-connected > span { display: flex; gap: 5px; align-items: center; font-weight: 600; }
+.cb-phone-connected button { background: #fff; border-color: #c5decf; padding: 5px 7px; font-size: 10px; }
+.cb-phone-activity-heading { margin-top: 3px; }
+.cb-phone-activity-heading button { font-size: 10px; min-height: 27px; padding: 4px 9px; }
+.cb-phone-log { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; min-height: 82px; max-height: 145px; overflow: auto; padding: 10px; background: #152720; border: 1px solid #253c31; border-radius: 10px; font-size: 10px; line-height: 1.5; color: #d3e9dc; }
+.cb-phone-notice, .cb-phone-error { margin: 0; font-size: 11px; line-height: 1.5; padding: 10px; border-radius: 10px; background: #edf2ef; color: #50665b; border: 1px solid #dce6df; }
+.cb-phone-error { color: #a12f25; background: #fff0ed; border-color: #f4c8c1; }
+.cb-phone-control-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.cb-phone-control-grid > button { min-height: 57px; }
+.cb-phone-control-edit { grid-column: 1 / -1; display: grid; gap: 7px; padding: 10px; border: 1px solid #d9e3de; background: #fff; border-radius: 12px; }
+@media (prefers-reduced-motion: reduce) { .cb-phone-apps button:active .cb-phone-app-icon { transform: none; } }

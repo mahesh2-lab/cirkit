@@ -72,6 +72,9 @@ describe("legal registration", () => {
     try {
       const { auth } = await import("../../utils/auth");
       const { POST } = await import("../../app/api/signup-verification/route");
+      expect((await POST(new Request("http://localhost:3000/api/signup-verification", {
+        method: "POST", headers: { Origin: "http://localhost:3000" }, body: "x".repeat(4097),
+      }))).status).toBe(413);
       const challenges = new Map<string, string>();
       const sendCode = async (email: string) => {
         const response = await POST(new Request("http://localhost:3000/api/signup-verification", {
@@ -134,6 +137,9 @@ describe("legal registration", () => {
       const limitedEmail = "limited@example.invalid";
       expect((await sendCode(limitedEmail)).status).toBe(200);
       const limitedCode = sentCodes.get(limitedEmail)!;
+      for (let attempt = 0; attempt < 5; attempt++) {
+        expect((await signup({ email: limitedEmail, acceptedTermsVersion: LEGAL_VERSION, verificationChallenge: "ab".repeat(16), verificationCode: "111111" })).status).toBe(400);
+      }
       for (let attempt = 0; attempt < 5; attempt++) {
         expect((await signup({ email: limitedEmail, acceptedTermsVersion: LEGAL_VERSION, verificationCode: limitedCode === "111111" ? "222222" : "111111" })).status).toBe(400);
       }

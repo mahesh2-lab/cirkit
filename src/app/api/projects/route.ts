@@ -15,6 +15,7 @@ import { captureSentryException } from "../../../lib/sentry";
 import { recordUserActivity } from "../../../lib/retention";
 import {
   InvalidProjectError,
+  ProjectQuotaError,
   MAX_PROJECT_REQUEST_BYTES,
   hasProjectContentOrCustomName,
   validateProjectJson,
@@ -58,15 +59,17 @@ export async function GET(request: Request) {
       return NextResponse.json(page, { headers: { "Cache-Control": "private, no-store" } });
     }
 
-    const projects = await listProjectsFromDb(session.user.id);
+    const page = Math.max(0, Math.min(100_000, Math.trunc(Number(params.get("page"))) || 0));
+    const projects = await listProjectsFromDb(session.user.id, page);
     return NextResponse.json(
-      { projects, project: projects[0] ?? null },
+      { projects: projects.slice(0, 20), project: projects[0] ?? null, hasMore: projects.length > 20 },
       {
         status: 200,
         headers: { "Cache-Control": "private, no-store" },
       }
     );
   } catch (err) {
+    if (err instanceof ProjectQuotaError) return NextResponse.json({ error: err.message }, { status: 409 });
     if (err instanceof InvalidProjectError) {
       return NextResponse.json({ error: "Invalid project data." }, { status: 400 });
     }
@@ -135,6 +138,9 @@ async function saveProject(request: Request, create: boolean) {
 
     return NextResponse.json({ ok: true, project: saved }, { status: 200 });
   } catch (err) {
+    if (err instanceof ProjectQuotaError) {
+      return NextResponse.json({ error: err.message }, { status: 409 });
+    }
     if (err instanceof InvalidProjectError) {
       return NextResponse.json({ error: "Invalid project payload." }, { status: 400 });
     }

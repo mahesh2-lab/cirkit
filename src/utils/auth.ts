@@ -8,7 +8,7 @@ import { APIError, addOAuthServerContext, createAuthMiddleware, getAuthoritative
 import { signupLegalRecord } from "../lib/legal";
 import { removeUnlinkedAccountData } from "../lib/accountPrivacy";
 import { isSignupChallenge, matchesSignupCode, signupCodeIdentifier } from "../lib/auth-email";
-import { rateLimitSignup } from "../lib/apiSecurity";
+import { rateLimitSignupChallenge, rateLimitSignupCodeRequest } from "../lib/apiSecurity";
 import { generateUsername } from "../lib/username";
 import { recordUserActivity } from "../lib/retention";
 import { providerAvatar } from "../lib/avatar";
@@ -35,6 +35,9 @@ export const auth = betterAuth({
     ...(github ? { github: { clientId: process.env.GITHUB_CLIENT_ID!, clientSecret: process.env.GITHUB_CLIENT_SECRET!, requireEmailVerification: true } } : {}),
   },
   onAPIError: { errorURL: "/login" },
+  account: {
+    encryptOAuthTokens: true,
+  },
   rateLimit: {
     customRules: { "/delete-user": { window: 60, max: 5 } },
   },
@@ -46,13 +49,15 @@ export const auth = betterAuth({
         const email = String(context.body.email).trim().toLowerCase();
         const code = context.body.verificationCode;
         const challenge = context.body.verificationChallenge;
-        if (rateLimitSignup("code", email)) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts. Please try again later." });
+        if (rateLimitSignupCodeRequest()) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts. Please try again later." });
         const invalid = () => new APIError("BAD_REQUEST", { message: "Invalid or expired verification code. Enter the latest six-digit code or request a new one." });
         if (typeof code !== "string" || !/^\d{6}$/.test(code) || !isSignupChallenge(challenge)) throw invalid();
         const { internalAdapter, secret } = context.context;
         const identifier = signupCodeIdentifier(email, challenge, secret);
         const record = await internalAdapter.findVerificationValue(identifier);
-        if (!record || !matchesSignupCode(record.value, identifier, code, secret)) throw invalid();
+        if (!record) throw invalid();
+        if (rateLimitSignupChallenge(identifier)) throw new APIError("TOO_MANY_REQUESTS", { message: "Too many attempts. Request a new verification code." });
+        if (!matchesSignupCode(record.value, identifier, code, secret)) throw invalid();
         if (!await internalAdapter.consumeVerificationValue(identifier)) {
           throw invalid();
         }

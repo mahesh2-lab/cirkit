@@ -3,6 +3,8 @@
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
 import { randomUUID, timingSafeEqual } from "node:crypto";
+import { lookup as dnsLookup } from "node:dns/promises";
+import { isIP } from "node:net";
 
 const devDocker = process.argv.includes("--dev-docker");
 if (devDocker && process.env.NODE_ENV === "production") {
@@ -12,9 +14,71 @@ const engine = devDocker ? "docker" : "podman";
 const token = process.env.MCU_COMPILER_AUTH_TOKEN;
 const image = process.env.MCU_COMPILER_IMAGE || (devDocker ? "localhost/cirkit-compiler-job-esp32:1" : "localhost/cirkit-compiler-job:1");
 const esp32Image = process.env.MCU_COMPILER_ESP32_IMAGE || (devDocker ? image : undefined);
-const host = process.env.MCU_COMPILER_BIND || "127.0.0.1";
+const host = devDocker ? "127.0.0.1" : process.env.MCU_COMPILER_BIND || "127.0.0.1";
 const port = Number(process.env.MCU_COMPILER_PORT || 3400);
-const allowLibraryInstall = devDocker || process.env.ALLOW_LIBRARY_INSTALL === "true";
+// Only the loopback-only, single-developer runner may mutate its library cache.
+const allowLibraryInstall = devDocker && process.env.ALLOW_LIBRARY_INSTALL !== "false";
+const ALLOWED_LIBRARY_HOSTS = new Set([
+  "github.com",
+  "codeload.github.com",
+  "objects.githubusercontent.com",
+  "raw.githubusercontent.com",
+  "downloads.arduino.cc",
+]);
+const SEARCH_CACHE_TTL_MS = 5 * 60_000;
+const SEARCH_CACHE_MAX = 100;
+const searchCache = new Map();
+
+function isPrivateIp(address) {
+  const addr = String(address || "").toLowerCase();
+  const version = isIP(addr);
+  if (version === 4) {
+    const [a, b] = addr.split(".").map(Number);
+    return (
+      a === 0 ||
+      a === 10 ||
+      a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) ||
+      (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      a >= 224
+    );
+  }
+  if (version === 6) {
+    return (
+      addr === "::" ||
+      addr === "::1" ||
+      addr.startsWith("fc") ||
+      addr.startsWith("fd") ||
+      addr.startsWith("fe8") ||
+      addr.startsWith("fe9") ||
+      addr.startsWith("fea") ||
+      addr.startsWith("feb") ||
+      addr.startsWith("ff") ||
+      addr.startsWith("::ffff:")
+    );
+  }
+  return true;
+}
+
+async function validateLibraryDownloadHost(hostname) {
+  const hostLower = hostname.toLowerCase();
+  if (!ALLOWED_LIBRARY_HOSTS.has(hostLower)) {
+    return { ok: false, error: "Only approved library hosts (GitHub and downloads.arduino.cc) are allowed." };
+  }
+  let records;
+  try {
+    records = await dnsLookup(hostLower, { all: true });
+  } catch {
+    return { ok: false, error: "Could not resolve library host." };
+  }
+  if (!records.length || records.some((record) => isPrivateIp(record.address))) {
+    return { ok: false, error: "Library host resolved to a disallowed IP address." };
+  }
+  return { ok: true };
+}
 const libsVolume = process.env.MCU_COMPILER_LIBS_VOLUME || "cirkit_arduino_libraries";
 const indexVolume = process.env.MCU_COMPILER_INDEX_VOLUME || "cirkit_arduino_index";
 const EXTRA_LIBS_DIR = "/opt/arduino/extra-libraries";
@@ -60,10 +124,13 @@ function ensureVolumeReady() {
   return libsVolumeReady;
 }
 
-function runHelperContainer(args, timeoutMs = 120_000) {
+function runHelperContainer(args, timeoutMs = 60_000, response = null) {
   return new Promise((resolve) => {
     const name = `cirkit-lib-${randomUUID()}`;
-    const child = spawn(engine, ["run", "--rm", "--pull=never", "--name", name, ...args], {
+    const child = spawn(engine, ["run", "--rm", "--pull=never", "--name", name,
+      "--read-only", "--log-driver=none",
+      "--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=128m,mode=1777",
+      "--cap-drop=ALL", "--security-opt=no-new-privileges", "--pids-limit=96", ...args], {
       shell: false,
       stdio: ["ignore", "pipe", "pipe"],
     });
@@ -71,17 +138,22 @@ function runHelperContainer(args, timeoutMs = 120_000) {
     let stderr = "";
     let finished = false;
     const MAX_LOG = 512 * 1024;
+    const onClose = () => {
+      if (!response?.writableEnded) done({ code: null, stdout, stderr: "Client disconnected.", timedOut: false, aborted: true });
+    };
     const done = (result) => {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
-      if (result.timedOut) {
+      if (response) response.off("close", onClose);
+      if (result.timedOut || result.aborted) {
         child.kill("SIGKILL");
         removeJob(name);
       }
       resolve(result);
     };
     const timer = setTimeout(() => done({ code: null, stdout, stderr, timedOut: true }), timeoutMs);
+    if (response) response.on("close", onClose);
     child.stdout.on("data", (chunk) => { if (stdout.length < MAX_LOG) stdout += chunk.toString("utf8"); });
     child.stderr.on("data", (chunk) => { if (stderr.length < MAX_LOG) stderr += chunk.toString("utf8"); });
     child.on("error", (err) => done({ code: null, stdout, stderr: err.message, timedOut: false }));
@@ -101,9 +173,14 @@ async function searchLibraries(body, response) {
   if (!query || query.length > 80 || !/^[A-Za-z0-9 _.-]+$/.test(query)) {
     return reply(response, 400, { error: "Invalid search query." });
   }
-  await ensureVolumeReady();
   // Strip header extension for broader matches in Arduino Library Manager.
   const searchTerm = query.replace(/\.(h|hpp)$/i, "").replace(/[_-]+/g, " ").trim() || query;
+  const cacheKey = searchTerm.toLowerCase();
+  const cached = searchCache.get(cacheKey);
+  if (cached && Date.now() - cached.at < SEARCH_CACHE_TTL_MS) {
+    return reply(response, 200, { ok: true, results: cached.results });
+  }
+  await ensureVolumeReady();
   const result = await runHelperContainer([
     "--user=1000:1000", "--memory=512m", "--cpus=1",
     "-v", `${indexVolume}:/opt/arduino/index`,
@@ -114,7 +191,8 @@ async function searchLibraries(body, response) {
     "--entrypoint", "arduino-cli",
     image,
     "lib", "search", searchTerm, "--format", "json",
-  ], 45_000);
+  ], 30_000, response);
+  if (result.aborted) return;
   if (result.timedOut || result.code !== 0) {
     return reply(response, 502, { error: "Could not search the Arduino library index.", results: [] });
   }
@@ -134,6 +212,11 @@ async function searchLibraries(body, response) {
         website: latest.website ? String(latest.website) : undefined,
       };
     }).filter((entry) => entry.name);
+    if (searchCache.size >= SEARCH_CACHE_MAX) {
+      const oldest = searchCache.keys().next().value;
+      if (oldest !== undefined) searchCache.delete(oldest);
+    }
+    searchCache.set(cacheKey, { at: Date.now(), results });
     return reply(response, 200, { ok: true, results });
   } catch {
     return reply(response, 502, { error: "Invalid library search response.", results: [] });
@@ -156,16 +239,20 @@ async function installLibrary(body, response) {
     let parsedUrl;
     try { parsedUrl = new URL(url); } catch { return reply(response, 400, { error: "Invalid URL." }); }
     if (parsedUrl.protocol !== "https:") return reply(response, 400, { error: "Only HTTPS URLs are allowed." });
+    if (parsedUrl.username || parsedUrl.password) return reply(response, 400, { error: "URLs must not contain credentials." });
+    const hostCheck = await validateLibraryDownloadHost(parsedUrl.hostname);
+    if (!hostCheck.ok) return reply(response, 400, { error: hostCheck.error });
     const hostLower = parsedUrl.hostname.toLowerCase();
-    if (hostLower === "localhost" || hostLower === "127.0.0.1" || hostLower === "::1" || hostLower.endsWith(".local")) {
-      return reply(response, 400, { error: "Private or local URLs are not allowed." });
-    }
     const ghMatch = hostLower === "github.com"
       ? parsedUrl.pathname.replace(/\/+$/, "").match(/^\/([A-Za-z0-9_.-]+)\/([A-Za-z0-9_.-]+?)(?:\.git)?$/)
       : null;
     const downloadUrl = ghMatch
-      ? `https://github.com/${ghMatch[1]}/${ghMatch[2]}/archive/HEAD.zip`
+      ? `https://codeload.github.com/${ghMatch[1]}/${ghMatch[2]}/zip/HEAD`
       : parsedUrl.href;
+    if (ghMatch) {
+      const codeloadCheck = await validateLibraryDownloadHost("codeload.github.com");
+      if (!codeloadCheck.ok) return reply(response, 400, { error: codeloadCheck.error });
+    }
     const suggestedName = name || (ghMatch ? ghMatch[2] : "Custom Library");
     const result = await runHelperContainer([
       "--user=1000:1000", "--memory=512m", "--cpus=1",
@@ -174,16 +261,16 @@ async function installLibrary(body, response) {
       "--env=HOME=/tmp", "--env=TMPDIR=/tmp",
       "--env=ARDUINO_DIRECTORIES_DATA=/opt/arduino/index",
       "--env=ARDUINO_DIRECTORIES_USER=/opt/arduino/extra-user",
-      "--env=ARDUINO_LIBRARY_ENABLE_UNSAFE_INSTALL=true",
       "--env=ARDUINO_UPDATER_ENABLE_NOTIFICATION=false",
       "--env=ARDUINO_METRICS_ENABLED=false",
       "--entrypoint", "sh",
       image,
       "-c",
-      'curl -fsSL --max-filesize 26214400 --max-time 60 -o /tmp/library.zip "$1" && arduino-cli lib install --zip-path /tmp/library.zip && rm -f /tmp/library.zip',
+      'curl -fsSL --proto =https --proto-redir =https --max-redirs 3 --max-filesize 26214400 --max-time 45 -o /tmp/library.zip "$1" && arduino-cli lib install --zip-path /tmp/library.zip && rm -f /tmp/library.zip',
       "sh",
       downloadUrl,
-    ], 120_000);
+    ], 60_000, response);
+    if (result.aborted) return;
     if (result.timedOut || result.code !== 0) {
       return reply(response, 400, {
         ok: false,
@@ -195,7 +282,7 @@ async function installLibrary(body, response) {
     return reply(response, 200, { ok: true, libraryName: suggestedName, message: `Installed library from ${url}.` });
   }
 
-  if (!name || !/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$/.test(name)) {
+  if (!name || name.includes("..") || !/^[A-Za-z0-9][A-Za-z0-9 _.-]{0,79}$/.test(name)) {
     return reply(response, 400, { error: "Invalid library name." });
   }
   const result = await runHelperContainer([
@@ -210,7 +297,8 @@ async function installLibrary(body, response) {
     "--entrypoint", "arduino-cli",
     image,
     "lib", "install", name,
-  ], 120_000);
+  ], 60_000, response);
+  if (result.aborted) return;
   if (result.timedOut || result.code !== 0) {
     return reply(response, 400, {
       ok: false,
@@ -293,9 +381,10 @@ const server = createServer(async (request, response) => {
   const isInstall = request.url === "/v1/libraries/install";
   if (request.method !== "POST" || (!isCompile && !isSearch && !isInstall)) return reply(response, 404, { error: "Not found." });
   if (!authorized(request)) return reply(response, 401, { error: "Unauthorized." });
-  if (isCompile && active >= 2) return reply(response, 429, { error: "Compiler busy." });
+  if (!isCompile && !allowLibraryInstall) return reply(response, 403, { error: "Runtime library operations are disabled in production." });
+  if (active >= 2) return reply(response, 429, { error: "Compiler busy." });
   if (Number(request.headers["content-length"]) > MAX_INPUT) return reply(response, 413, { error: "Request too large." });
-  if (isCompile) active++;
+  active++;
   try {
     const chunks = [];
     let bytes = 0;
@@ -311,7 +400,7 @@ const server = createServer(async (request, response) => {
   } catch {
     if (!response.destroyed && !response.writableEnded) reply(response, 400, { error: "Invalid request." });
   } finally {
-    if (isCompile) active--;
+    active--;
   }
 });
 server.requestTimeout = 15_000;

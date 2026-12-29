@@ -15,7 +15,7 @@ Status reviewed 2026-12-16 against the repository and the emulator maintainers' 
 | Raspberry Pi Pico | Present | Arduino RP2040 target registered | `rp2040js` | GPIO, ADC, PWM, serial; other peripherals limited | Partial: RP2040 core 6.5.0 is installed in the ignored local cache and real UF2 firmware compiles and executes. A real-firmware Uno/Pico co-simulation currently exposes an unresolved GP15 function-select/output issue. `rp2040js` does not currently emulate writable SSI flash/filesystem behavior. |
 | Raspberry Pi Pico W | Not present | Not registered | No board registration | CYW43439 absent | Unsupported: wireless and board-specific integration have not been implemented. |
 | Raspberry Pi Pico 2 / RP2350 | Not present | Not registered | No RP2350 backend | Not present | Unsupported: do not load RP2350 firmware through the RP2040 runtime. |
-| ESP32 DevKit V1 | Added | Arduino ESP32 3.3.12 FQBN registered | Espressif `esp-emulator` in a browser worker | GPIO, ADC, PWM, UART, timers, interrupts, I²C LCD write/port-latch readback, per-controller SPI master loopback, configurable Wi-Fi soft AP and DHCP | Experimental: only the LCD I²C target and wired SPI loopback are modeled. BLE peers and DAC/touch electrical outputs are not integrated. Internet needs a reachable `esp-emu-relay` URL configured on the board. |
+| ESP32 DevKit V1 | Added | Arduino ESP32 3.3.12 FQBN registered | Espressif `esp-emulator` in a browser worker | GPIO, ADC, PWM, UART, timers, interrupts, I²C LCD write/port-latch readback, per-controller SPI master loopback, configurable Wi-Fi soft AP and DHCP | Experimental: only the LCD I²C target and wired SPI loopback are modeled. Virtual phone supports local TCP/HTTP and experimental BLE central (advertising, connection, ATT/GATT operations; requires application ELF symbols). DAC/touch electrical outputs are not integrated. Internet needs a reachable `esp-emu-relay` URL configured on the board. |
 | ESP32-C3 DevKit | Not present | Not registered | No Cirkit backend | Not present | Not implemented. Same integration gap as above; RISC-V family must be validated independently. |
 | ESP32-S3 DevKit | Not present | Not registered | No Cirkit backend | Not present | Not implemented. Same integration gap as above; the Xtensa LX7 target needs independent validation. |
 | ESP32-C6 DevKit | Not present | Not registered | No Cirkit backend | Not present | Not implemented. Same integration gap as above; the dual-core/low-power architecture and peripherals need independent validation. |
@@ -73,3 +73,15 @@ Regression coverage includes real WASM registration, independent I2C peers, actu
 
 For ESP32 internet access, enable **Internet via relay** in the board properties and paste the tokenized WebSocket URL shown by the matching `esp-emu-relay` program. Wi-Fi association and DHCP are local to the emulator and work without the relay; outbound network traffic does not.
 5. Add browser end-to-end, multi-MCU communication, persistence, security and measured performance coverage.
+
+
+### ESP32 virtual phone
+
+Select an ESP32 and choose **Virtual phone**. The phone is a workspace utility, not a wired component. Enable Bluetooth LE in ESP32 Settings before starting simulation for BLE sketches; compile again using the updated isolated compiler to include the stripped application ELF. Start simulation and open a phone app:
+
+- **BLE scanner**: scan for firmware advertisements, connect as a central, discover GATT services/characteristics, and read or write attributes by hexadecimal handle. ATT responses and notifications are displayed as hex. Write the CCCD handle with hex value `01 00` when the sketch exposes notifications.
+- **TCP terminal**: configure the listening port in the firmware, connect the ESP32 to its configured Wi-Fi network, then open a flow from the phone and exchange text.
+- **HTTP client**: open a local TCP flow to the firmware's HTTP server and send a GET request.
+- **Control pad**: configure up to eight named text commands and send them through an existing BLE or TCP connection. Commands are temporary for the running phone session.
+
+Local Wi-Fi works without the Internet relay; disable the relay for local phone TCP/HTTP. BLE is experimental, limited to the emulated central/peripheral link (no physical radio or pairing). Use `CIRKIT_TEST_ESP32_FIRMWARE=true` with the real WASM integration suite in a compiler-capable Linux environment to verify the compiled firmware.

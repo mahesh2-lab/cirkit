@@ -16,12 +16,20 @@ export function rateLimit(scope: string, userId: string, max: number, windowMs =
   return consumeWindow(windows, scope, userId, max, windowMs, now);
 }
 
-export function rateLimitSignup(kind: "email" | "code", email: string, now = Date.now()) {
+export function rateLimitSignup(kind: "email" | "code", subject: string, now = Date.now()) {
   const scope = `signup-${kind}`;
   const delivery = kind === "email";
   // Reject over-quota signup traffic before it can allocate an address counter.
   return consumeWindow(signupWindows, `${scope}-global`, "all", delivery ? 60 : 300, 60_000, now)
-    || consumeWindow(signupWindows, scope, email, delivery ? 3 : 5, (delivery ? 15 : 10) * 60_000, now);
+    || consumeWindow(signupWindows, scope, subject, delivery ? 3 : 5, (delivery ? 15 : 10) * 60_000, now);
+}
+
+export function rateLimitSignupCodeRequest(now = Date.now()) {
+  return consumeWindow(signupWindows, "signup-code-global", "all", 300, 60_000, now);
+}
+
+export function rateLimitSignupChallenge(identifier: string, now = Date.now()) {
+  return consumeWindow(signupWindows, "signup-code", identifier, 5, 10 * 60_000, now);
 }
 
 function consumeWindow(counters: Map<string, WindowCounter>, scope: string, subject: string, max: number, windowMs: number, now: number) {

@@ -1,0 +1,23 @@
+# Allowlist only files needed to build the application.
+**
+!Dockerfile
+!.dockerignore
+!package.json
+!package-lock.json
+!next.config.mjs
+!postcss.config.mjs
+!tsconfig.json
+!vitest.config.ts
+!eslint.config.mjs
+!devices.json
+!prisma/
+!prisma/**
+!src/
+!src/**
+!public/
+!public/**
+!scripts/
+!scripts/build-compiler-job.mjs
+!scripts/moderate-community.mjs
+**/.env
+**/.env.*

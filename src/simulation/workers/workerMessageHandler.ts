@@ -45,6 +45,11 @@ export function attachMcuWorkerHandler(): void {
           });
           break;
         }
+        case 'phone': {
+          if (!runtime?.phoneCommand) throw new Error('Wireless phone is not supported by this runtime.');
+          reply({ type: 'phone', requestId: msg.requestId, result: runtime.phoneCommand(msg.command) });
+          break;
+        }
         case 'start': {
           if (!runtime) throw new Error('MCU runtime is not initialized.');
           runtime.start?.();

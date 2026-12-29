@@ -15,6 +15,7 @@ import type {
 import type { WasmEmulator } from './vendor/esp_emu.js';
 import { espCosimMessages } from './esp32Cosim';
 import { validateEsp32MergedFirmware } from './validateEsp32Firmware';
+import { checkedBytes, decodeBleEvent, wirelessFrames, type PhoneCommand, type PhoneEvent, type PhoneResult } from './phoneProtocol';
 import { normalizeEsp32WifiConfig } from './wifiConfig';
 
 const MAX_CYCLES_PER_SLICE = 2_000_000;
@@ -52,10 +53,9 @@ export const ESP32_RUNTIME_CAPABILITIES: RuntimeCapabilities = {
     spi: 'partial',
     timers: 'emulated',
     interrupts: 'emulated',
-    // Wi-Fi is an emulated AP; internet needs the external relay. The vendored
-    // BLE controller API is not yet connected to simulated BLE peripherals.
+    // Virtual phone BLE central and local TCP; internet requires an external relay.
     wifi: 'partial',
-    ble: 'unsupported',
+    ble: 'partial',
     // No analog DAC output or capacitive touch bridge is exposed to circuits.
     dac: 'unsupported',
     touch: 'unsupported',
@@ -101,6 +101,11 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
   private pendingI2cWriteEvents: NonNullable<McuExecutionSliceResult['i2cWriteEvents']> = [];
   private pendingSpiTransferEvents: Array<{ bus: number; chipSelectSlot: number; write: number[]; readLength: number }> = [];
   private pwmByGpio: Record<number, { periodNs: bigint; highNs: bigint }> = {};
+  private bleReady = false;
+  private bleConnection: number | undefined;
+  private bleConnecting = false;
+  private tcpFlow: number | undefined;
+  private phoneEvents: PhoneEvent[] = [];
   private wifiConfig: NonNullable<BoardDefinition['wifiSimulation']>;
 
   constructor(readonly board: BoardDefinition) {
@@ -111,6 +116,7 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
       password: board.wifiSimulation?.password ?? WIFI_PASSWORD,
       internetAccess: board.wifiSimulation?.internetAccess ?? false,
       relayUrl: board.wifiSimulation?.relayUrl ?? '',
+      bleEnabled: board.wifiSimulation?.bleEnabled ?? false,
     };
     this.clockDomain = {
       boardId: board.id,
@@ -133,6 +139,11 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     this.emulator = null;
     this.initialized = false;
     this.firmwareLoaded = false;
+    this.bleReady = false;
+    this.bleConnection = undefined;
+    this.bleConnecting = false;
+    this.tcpFlow = undefined;
+    this.phoneEvents = [];
     this.paused = true;
     const emulator = new Emulator('esp32');
     this.emulator = emulator;
@@ -186,6 +197,19 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     validateEsp32MergedFirmware(bytes, this.board.flashBytes);
     this.initialize();
     this.emulator!.load_firmware(bytes);
+    const elf = typeof firmware === 'string' ? undefined : firmware.metadata?.esp32Elf;
+    if (this.wifiConfig.bleEnabled) {
+      if (typeof elf !== 'string' || !elf.length || elf.length > 4 * 1024 * 1024) {
+        throw new Error('ESP32 firmware is missing BLE application symbols. Refresh the compiler image and recompile.');
+      }
+      try {
+        this.emulator!.set_panic_intercept(false);
+        this.emulator!.load_app_elf(decodeBase64(elf));
+        this.bleReady = true;
+      } catch (error) {
+        throw new Error('ESP32 BLE application symbols could not be loaded: ' + (error instanceof Error ? error.message : String(error)));
+      }
+    }
     this.firmwareLoaded = true;
     this.firmwareFormat = 'bin';
     this.paused = false;
@@ -254,11 +278,13 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
           cyclesExecuted += progressed;
           this.pumpCosim();
           this.drainNetworkEvents();
+          if (this.bleReady) this.drainBleEvents();
           safety += 1;
           if (progressed === 0 && !emulator.cosim_awaiting_device()) break;
         }
         if (emulator.needs_restart()) {
           this.pwmByGpio = {};
+          this.resetPhoneLinks();
           emulator.restart();
         }
         if (emulator.faulted()) {
@@ -328,6 +354,7 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     this.i2cTargetValues.clear();
     this.pendingUartTxBytes = [];
     this.pendingSpiTransferEvents = [];
+    this.resetPhoneLinks();
     if (this.firmwareLoaded) this.emulator?.restart();
     else this.initialize();
     this.paused = false;
@@ -507,6 +534,84 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
     return BigInt(Math.max(0, Math.floor(this.emulator?.emulated_us() ?? 0))) * 1_000n;
   }
 
+  phoneCommand(command: PhoneCommand): PhoneResult {
+    if (!this.emulator || !this.firmwareLoaded) throw new Error('Compile and start ESP32 firmware first.');
+    const emulator = this.emulator;
+    if (command.type === 'close') {
+      if (this.bleReady) {
+        emulator.ble_scan(false);
+        if (this.bleConnection !== undefined) emulator.ble_disconnect(this.bleConnection);
+      }
+      if (this.tcpFlow !== undefined) emulator.net_tcp_close(this.tcpFlow, true);
+      this.tcpFlow = undefined;
+      this.bleConnection = undefined;
+      this.bleConnecting = false;
+      this.phoneEvents = [];
+    } else if (command.type !== 'poll') {
+      if (command.type.startsWith('tcp')) {
+        if (this.wifiConfig.internetAccess) throw new Error('Local phone Wi-Fi requires internet relay to be off.');
+        if (command.type === 'tcpConnect') {
+          if (!Number.isInteger(command.port) || command.port < 1 || command.port > 65535) throw new Error('Enter a port from 1 to 65535.');
+          if (this.tcpFlow !== undefined) throw new Error('Close the existing connection first.');
+          this.tcpFlow = emulator.net_tcp_connect(command.port);
+        } else if (this.tcpFlow !== undefined) {
+          if (command.type === 'tcpSend') emulator.net_tcp_send(this.tcpFlow, checkedBytes(command.bytes));
+          if (command.type === 'tcpClose') {
+            emulator.net_tcp_close(this.tcpFlow, false);
+            this.tcpFlow = undefined;
+          }
+        } else throw new Error('Open a TCP connection first.');
+      } else {
+        if (!this.wifiConfig.bleEnabled) throw new Error('Enable Bluetooth LE in ESP32 Settings and restart simulation.');
+        if (!this.bleReady) throw new Error('BLE symbols unavailable. Recompile with the updated compiler.');
+        if (command.type === 'scan') emulator.ble_scan(command.enabled);
+        if (command.type === 'bleConnect') {
+          if (command.address.length !== 6) throw new Error('Invalid BLE address.');
+          if (this.bleConnecting || this.bleConnection !== undefined) throw new Error('A BLE connection is already active or pending.');
+          emulator.ble_connect(checkedBytes(command.address, 6));
+          this.bleConnecting = true;
+        }
+        if (command.type === 'bleDisconnect' || command.type === 'att') {
+          if (this.bleConnection === undefined || command.connection !== this.bleConnection) throw new Error('No active BLE connection.');
+          if (command.type === 'bleDisconnect') emulator.ble_disconnect(command.connection);
+          else emulator.ble_att_send(command.connection, checkedBytes(command.bytes, 512));
+        }
+      }
+    }
+    const events = this.phoneEvents.splice(0);
+    return { events };
+  }
+
+  private resetPhoneLinks(): void {
+    if (this.bleConnection !== undefined) this.addPhoneEvent({ type: 'bleDisconnected', connection: this.bleConnection });
+    if (this.tcpFlow !== undefined) this.addPhoneEvent({ type: 'tcpClosed' });
+    this.bleConnection = undefined;
+    this.bleConnecting = false;
+    this.tcpFlow = undefined;
+  }
+
+  private addPhoneEvent(event: PhoneEvent): void {
+    if (this.phoneEvents.length >= 128) this.phoneEvents.shift();
+    this.phoneEvents.push(event);
+  }
+
+  private drainBleEvents(): void {
+    for (const frame of wirelessFrames(this.emulator!.ble_event_drain())) {
+      const event = decodeBleEvent(frame.type, frame.body);
+      if (!event) continue;
+      if (event.type === 'bleConnected') {
+        if (!this.bleConnecting) {
+          if (event.status === 0) this.emulator!.ble_disconnect(event.connection);
+          continue;
+        }
+        this.bleConnecting = false;
+        if (event.status === 0) this.bleConnection = event.connection;
+      }
+      if (event.type === 'bleDisconnected') this.bleConnection = undefined;
+      this.addPhoneEvent(event);
+    }
+  }
+
   private drainNetworkEvents(): void {
     const emulator = this.emulator!;
     const events = emulator.net_event_drain();
@@ -519,6 +624,14 @@ export class ESP32Runtime implements MicrocontrollerRuntime {
       // Without the opted-in relay, explicitly refuse outgoing TCP connections
       // rather than accumulating indefinitely buffered firmware traffic.
       if (events[offset + 4] === 1 && length >= 5) emulator.net_tcp_opened(view.getUint32(offset + 5, true), false);
+      if (length >= 5 && this.tcpFlow !== undefined && view.getUint32(offset + 5, true) === this.tcpFlow) {
+        const type = events[offset + 4];
+        if (type === 2) this.addPhoneEvent({ type: 'tcpData', bytes: Array.from(events.subarray(offset + 9, Math.min(end, offset + 9 + 4096))) });
+        if (type === 3) {
+          this.tcpFlow = undefined;
+          this.addPhoneEvent({ type: 'tcpClosed' });
+        }
+      }
       offset = end;
     }
   }

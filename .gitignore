@@ -2,6 +2,7 @@
 /.next/
 /.mcu-toolchain-cache/
 /.*
+!/.dockerignore
 !/.github/
 /.github/*
 !/.github/workflows/

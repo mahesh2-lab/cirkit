@@ -112,6 +112,43 @@ async function findEsp32MergedBinary(...roots: string[]): Promise<string | null>
   })[0] ?? null;
 }
 
+// Keep ELF symbols alongside merged flash, without shipping DWARF debug sections.
+async function readEsp32Elf(outDir: string, buildDir: string, jobDir: string, mergedImage: string): Promise<string> {
+  const candidates = [mergedImage.replace(/\.merged\.bin$/i, '.elf'), path.join(outDir, 'sketch.ino.elf'), path.join(buildDir, 'sketch.ino.elf')];
+  let source: string | undefined;
+  for (const candidate of candidates) {
+    if (await fileExists(candidate)) { source = candidate; break; }
+  }
+  if (!source) throw new Error('ESP32 build did not produce an application ELF.');
+  const target = path.join(jobDir, 'app-symbols.elf');
+  const tools = path.join(buildSanitizedEnv().ARDUINO_DIRECTORIES_DATA!, 'packages', 'esp32', 'tools');
+  const suffix = process.platform === 'win32' ? '.exe' : '';
+  for (const family of ['esp-x32', 'xtensa-esp32-elf-gcc', 'xtensa-esp-elf-gcc']) {
+    const root = path.join(tools, family);
+    const versions = await fs.readdir(root).catch(() => [] as string[]);
+    for (const version of versions.sort().reverse()) {
+      for (const name of ['xtensa-esp-elf-strip', 'xtensa-esp32-elf-strip']) {
+        const executable = path.join(root, version, 'bin', name + suffix);
+        if (!await fileExists(executable)) continue;
+        const result = await runProcessWithTimeout(executable, ['--strip-debug', '-o', target, source], jobDir, 10_000);
+        if (result.code === 0 && await fileExists(target)) {
+          if ((await fs.stat(target)).size <= 3 * 1024 * 1024) {
+            const bytes = await fs.readFile(target);
+            validateCompiledBinaryFormat('elf', bytes);
+            return bytes.toString('base64');
+          }
+        }
+      }
+    }
+  }
+  if ((await fs.stat(source)).size <= 3 * 1024 * 1024) {
+    const bytes = await fs.readFile(source);
+    validateCompiledBinaryFormat('elf', bytes);
+    return bytes.toString('base64');
+  }
+  throw new Error('ESP32 ELF exceeds the symbol payload limit or the Xtensa strip utility is unavailable.');
+}
+
 export async function resolveArduinoCliBinary(): Promise<string> {
   const candidates: string[] = [];
   if (process.env.ARDUINO_CLI_PATH) {
@@ -694,6 +731,15 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
         (s) => s.name === 'data' || s.name === 'ram'
       );
 
+      let esp32Elf: string | undefined;
+      if (boardId === 'esp32-devkit-v1') {
+        try {
+          esp32Elf = await readEsp32Elf(outDir, buildDir, jobDir, artifactPath);
+        } catch (error) {
+          diagnostics.push({ file: primaryIno.name, line: 1, column: 1, severity: 'warning',
+            message: 'BLE application symbols unavailable: ' + (error instanceof Error ? scrubServerPaths(error.message, jobDir) : 'ELF extraction failed.') });
+        }
+      }
       const artifact: FirmwareArtifact = {
         format: outputFormat,
         boardId,
@@ -708,6 +754,7 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
           sramBytesUsed: dataSection?.size,
           sramBytesMax: dataSection?.max_size,
           compiledAt: new Date().toISOString(),
+          ...(esp32Elf ? { esp32Elf } : {}),
         },
       };
 

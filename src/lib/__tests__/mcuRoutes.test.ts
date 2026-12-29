@@ -2,11 +2,30 @@ import { afterEach, expect, it, vi } from "vitest";
 import { POST as compile } from "../../app/api/mcu/compile/route";
 import { POST as session } from "../../app/api/mcu/session/route";
 import { POST as legacyCompile } from "../../app/api/arduino/compile/route";
+import { POST as installLibrary } from "../../app/api/mcu/libraries/install/route";
+import { GET as searchLibraries } from "../../app/api/mcu/libraries/search/route";
 import { firmwareToolchainRegistry } from "../../simulation/microcontrollers/core/FirmwareToolchainRegistry";
+import { isValidLibraryName, validateLibraryInstallUrl } from "../../simulation/microcontrollers/arduino/missingLibraries";
 
 const auth = vi.hoisted(() => vi.fn());
 vi.mock("../../utils/auth", () => ({ getCurrentSession: auth }));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
+
+it("never forwards runtime library operations in production", async () => {
+  auth.mockResolvedValue({ user: { id: "production-library-test" } });
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("ALLOW_LIBRARY_INSTALL", "true");
+  const fetchRunner = vi.spyOn(globalThis, "fetch");
+  for (const body of [{ name: "Custom library" }, { url: "https://example.invalid/library.zip" }]) {
+    expect((await installLibrary(new Request("http://localhost/api/mcu/libraries/install", {
+      method: "POST", body: JSON.stringify(body),
+    }))).status).toBe(403);
+  }
+  const result = await searchLibraries(new Request("http://localhost/api/mcu/libraries/search?q=Wire"));
+  expect(result.status).toBe(200);
+  expect((await result.json()).results.every((item: { preinstalled: boolean }) => item.preinstalled)).toBe(true);
+  expect(fetchRunner).not.toHaveBeenCalled();
+});
 
 it("forwards ESP32 and Pico compilation to the isolated runner without legacy flags", async () => {
   auth.mockResolvedValue({ user: { id: "mcu-compile" } });
@@ -85,3 +104,18 @@ for (const handler of [compile, session]) {
     expect(await res.text()).not.toContain("internal message");
   });
 }
+
+it("restricts library install URLs to approved HTTPS hosts and blocks SSRF bypasses", () => {
+  expect(validateLibraryInstallUrl("https://github.com/adafruit/DHT-sensor-library").ok).toBe(true);
+  expect(validateLibraryInstallUrl("https://downloads.arduino.cc/libraries/github.com/adafruit/DHT.zip").ok).toBe(true);
+  expect(validateLibraryInstallUrl("https://example.com/lib.zip").ok).toBe(false);
+  expect(validateLibraryInstallUrl("https://2130706433/lib.zip").ok).toBe(false);
+  expect(validateLibraryInstallUrl("https://0x7f000001/lib.zip").ok).toBe(false);
+  expect(validateLibraryInstallUrl("https://[::ffff:127.0.0.1]/lib.zip").ok).toBe(false);
+  expect(validateLibraryInstallUrl("https://100.64.0.1/lib.zip").ok).toBe(false);
+  expect(validateLibraryInstallUrl("http://github.com/adafruit/DHT-sensor-library").ok).toBe(false);
+  expect(validateLibraryInstallUrl("https://user:pass@github.com/adafruit/DHT-sensor-library").ok).toBe(false);
+  expect(isValidLibraryName("../evil")).toBe(false);
+  expect(isValidLibraryName("Wire..test")).toBe(false);
+  expect(isValidLibraryName("Adafruit SSD1306")).toBe(true);
+});

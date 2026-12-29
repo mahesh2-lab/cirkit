@@ -93,7 +93,7 @@ Until the firmware, browser and isolated Linux tests pass, ESP32 remains experim
 ## Limitations and release verification
 
 - The base image supports AVR boards only. The optional ESP32 image is supplied separately; Pico still needs an independently installed and tested isolated toolchain.
-- Runtime library downloads are disabled. Only the baked board core and correctly preinstalled libraries work. Add reviewed, version-pinned libraries at image-build time instead of permitting arbitrary runtime downloads.
+- Runtime library downloads are disabled in production even if an old `ALLOW_LIBRARY_INSTALL` environment variable is set. Only the baked board core and correctly preinstalled libraries work. Add reviewed, version-pinned libraries at image-build time. Mutable library installation is reserved for the loopback-only, single-user development runner; never expose that runner or its development web app to untrusted users.
 - Limits: 2 active jobs, one active compilation per application account, 8 requests per minute per account, 768 MiB memory, one CPU, 96 processes, 256 MiB temporary workspace, and a 110-second container timeout. Application rate limits are in-memory per process; configure a shared rate limiter before scaling horizontally.
 - Test an ordinary AVR compile and compile failure, unauthorized runner requests (401), absent runner (503), job timeout/removal, memory limits, network denial, unsupported libraries, and no access to app environment/files. Verify no leaked containers with `podman ps -a`.
 - Verify API-origin checks through the deployed HTTPS domain and the browser editor. The baseline CSP blocks framing, objects, and cross-origin forms; a strict script/worker CSP needs a separate compatibility test for Next.js and Monaco.

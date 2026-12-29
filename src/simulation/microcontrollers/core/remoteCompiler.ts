@@ -14,7 +14,12 @@ export function compilerRunnerConfig(env: Record<string, string | undefined> = p
   }
   try {
     const base = new URL(url);
-    if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error();
+    const isLoopback = base.hostname === "localhost" || base.hostname === "127.0.0.1" || base.hostname === "[::1]";
+    if (
+      !["http:", "https:"].includes(base.protocol) ||
+      (base.protocol === "http:" && env.NODE_ENV === "production" && !isLoopback) ||
+      base.username || base.password || base.search || base.hash
+    ) throw new Error();
     return {
       url: new URL("/v1/compile", base).href,
       baseUrl: base.origin,
@@ -136,6 +141,8 @@ export async function compileRemotely(
     (data.ok && (!artifact || artifact.boardId !== request.boardId || artifact.toolchainId !== request.toolchainId ||
       artifact.target !== request.targetId || artifact.format !== format || typeof artifact.payload !== "string" ||
       artifact.payload.length > 6 * 1024 * 1024 || artifact.encoding !== (format === "intel-hex" ? "utf-8" : "base64"))) ||
+    (artifact?.metadata?.esp32Elf !== undefined && (request.boardId !== 'esp32-devkit-v1' ||
+      typeof artifact.metadata.esp32Elf !== 'string' || artifact.metadata.esp32Elf.length > 4 * 1024 * 1024)) ||
     (!data.ok && artifact !== null)
   ) throw new ToolchainValidationError("Invalid isolated compiler response.", 502);
   return { ...data, hex: data.ok && format === "intel-hex" ? artifact?.payload ?? null : null };

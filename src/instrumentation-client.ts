@@ -1,5 +1,5 @@
 import * as Sentry from "@sentry/nextjs";
-import { getSentryEnvironment, getSentryRelease } from "./lib/sentry";
+import { getSentryEnvironment, getSentryRelease, redactSentryEvent } from "./lib/sentry";
 
 const dsn = process.env.NEXT_PUBLIC_SENTRY_DSN;
 
@@ -8,6 +8,7 @@ Sentry.init({
   enabled: Boolean(dsn),
   release: getSentryRelease(),
   environment: getSentryEnvironment(),
+  beforeSend: redactSentryEvent,
 
   // Performance monitoring: powers Slow pages, API route traces, and Web Vitals (LCP, INP, CLS, FCP, TTFB).
   tracesSampleRate: process.env.NODE_ENV === "production" ? 0.2 : 1.0,

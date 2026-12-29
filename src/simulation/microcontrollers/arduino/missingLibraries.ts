@@ -57,7 +57,8 @@ export function detectMissingHeaders(
 }
 
 export function isValidLibraryName(raw: string): boolean {
-  return LIBRARY_NAME_RE.test(raw.trim());
+  const trimmed = raw.trim();
+  return LIBRARY_NAME_RE.test(trimmed) && !trimmed.includes('..');
 }
 
 /**
@@ -129,16 +130,45 @@ export function matchCatalogLibraries(
   return [...exact, ...partial];
 }
 
+export const ALLOWED_LIBRARY_HOSTS = new Set([
+  'github.com',
+  'codeload.github.com',
+  'objects.githubusercontent.com',
+  'raw.githubusercontent.com',
+  'downloads.arduino.cc',
+]);
+
 function isDisallowedHost(hostname: string): boolean {
   const host = hostname.toLowerCase().replace(/^\[|\]$/g, '');
   if (
+    !host ||
     host === 'localhost' ||
+    host === '::' ||
     host === '::1' ||
     host === '0.0.0.0' ||
     host.endsWith('.local') ||
-    host.endsWith('.internal')
+    host.endsWith('.localhost') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.home.arpa') ||
+    // Block integer/hex IP encodings (e.g. 2130706433, 0x7f000001)
+    /^(?:\d+|0x[0-9a-f]+)$/i.test(host)
   ) {
     return true;
+  }
+  // Block IPv6 private, link-local, multicast, and IPv4-mapped literals.
+  if (host.includes(':')) {
+    if (
+      host.startsWith('fc') ||
+      host.startsWith('fd') ||
+      host.startsWith('fe8') ||
+      host.startsWith('fe9') ||
+      host.startsWith('fea') ||
+      host.startsWith('feb') ||
+      host.startsWith('ff') ||
+      host.startsWith('::ffff:')
+    ) {
+      return true;
+    }
   }
   const ipv4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
   if (ipv4) {
@@ -147,9 +177,12 @@ function isDisallowedHost(hostname: string): boolean {
       a === 0 ||
       a === 10 ||
       a === 127 ||
+      (a === 100 && b >= 64 && b <= 127) ||
       (a === 169 && b === 254) ||
       (a === 172 && b >= 16 && b <= 31) ||
-      (a === 192 && b === 168)
+      (a === 192 && b === 168) ||
+      (a === 198 && (b === 18 || b === 19)) ||
+      a >= 224
     ) {
       return true;
     }
@@ -196,6 +229,12 @@ export function validateLibraryInstallUrl(raw: string): ValidatedLibraryUrl | In
   }
 
   const host = parsed.hostname.toLowerCase();
+  if (!ALLOWED_LIBRARY_HOSTS.has(host)) {
+    return {
+      ok: false,
+      error: 'Only approved library hosts (GitHub and downloads.arduino.cc) are allowed.',
+    };
+  }
   const pathname = parsed.pathname.replace(/\/+$/, '');
 
   // GitHub repository URL -> convert to zip archive URL? Keep canonical form and resolve on server.

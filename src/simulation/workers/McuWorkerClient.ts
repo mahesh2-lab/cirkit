@@ -198,6 +198,17 @@ export class McuWorkerClient implements McuExecutionSession {
     return rt.getState();
   }
 
+  async phoneCommand(command: import('../microcontrollers/esp32/phoneProtocol').PhoneCommand) {
+    if (this.worker) {
+      const res = await this.sendWorkerRequest({ type: 'phone', requestId: 0, command });
+      if (res.type === 'phone') return res.result;
+      throw new Error('Unexpected wireless response.');
+    }
+    const runtime = this.requireFallback();
+    if (!runtime.phoneCommand) throw new Error('Wireless phone is not supported by this runtime.');
+    return runtime.phoneCommand(command);
+  }
+
   async stepSlice(params: McuSliceStepParams): Promise<McuExecutionSliceResult> {
     if (this.remoteSession) {
       return this.remoteSession.stepSlice(params);

@@ -17,6 +17,7 @@ import { BRAND_NAME } from "../lib/brand";
 import { CanvasWireHandlesLayer } from "./canvas/CanvasWireHandlesLayer";
 import { CanvasWiresLayer } from "./canvas/CanvasWiresLayer";
 import { CanvasZoomControls } from "./CanvasZoomControls";
+import { VirtualPhone } from "./VirtualPhone";
 import { PropertyInspector } from "./PropertyInspector";
 import {
   WorkspaceContextMenu,
@@ -50,6 +51,8 @@ export const WorkspaceCanvas: React.FC = () => {
   const setSelection = useCircuitStore((s) => s.setSelection);
   const clearSelection = useCircuitStore((s) => s.clearSelection);
 
+  const [phonePartId, setPhonePartId] = useState<string | null>(null);
+  const phonePart = useCircuitStore(s => s.parts.find(part => part.id === phonePartId && part.deviceId === "esp32-devkit-v1"));
   const [hoveredPin, setHoveredPin] = useState<HoveredPinState | null>(null);
   const [contextMenu, setContextMenu] =
     useState<(WorkspaceContextMenuState & { rect: DOMRect }) | null>(null);
@@ -503,7 +506,8 @@ export const WorkspaceCanvas: React.FC = () => {
         </div>
       )}
 
-      <PropertyInspector />
+      <PropertyInspector onOpenPhone={setPhonePartId} />
+      {phonePart && <VirtualPhone key={phonePart.id} part={phonePart} onClose={() => setPhonePartId(null)} />}
 
       <WorkspaceContextMenu
         menu={contextMenu}

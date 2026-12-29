@@ -127,6 +127,7 @@ export function MissingLibraryRecovery({
     }
   }
 
+  const canInstall = process.env.NODE_ENV === "development";
   const anyNotFound = missingHeaders.some((h) => {
     const state = searches[h];
     return state && !state.loading && state.candidates.length === 0;
@@ -148,7 +149,7 @@ export function MissingLibraryRecovery({
             Missing {missingHeaders.length === 1 ? "library" : "libraries"}
           </h2>
           <p>
-            Compilation could not find <strong>{missingHeaders.join(", ")}</strong>. Choose a matching library to install and recompile.
+            Compilation could not find <strong>{missingHeaders.join(", ")}</strong>. {canInstall ? "Choose a matching library to install and recompile." : "Only preinstalled libraries are available in this deployment."}
           </p>
         </div>
         <button
@@ -175,7 +176,7 @@ export function MissingLibraryRecovery({
                 </p>
               )}
 
-              {candidates.slice(0, 6).map((candidate) => {
+              {canInstall && candidates.slice(0, 6).map((candidate) => {
                 const key = `${header}:${candidate.name}`;
                 const isBusy = installingKey === key;
                 return (
@@ -197,7 +198,7 @@ export function MissingLibraryRecovery({
                 );
               })}
 
-              {!state?.loading && candidates.length === 0 && (
+              {canInstall && !state?.loading && candidates.length === 0 && (
                 <p className="cb-arduino-library-empty">
                   No matching library found for <strong>{header}</strong>. Install it from a GitHub link or .zip URL below.
                 </p>
@@ -207,7 +208,7 @@ export function MissingLibraryRecovery({
         })}
       </div>
 
-      <form
+      {canInstall && <form
         className="cb-arduino-library-custom"
         onSubmit={(e) => {
           e.preventDefault();
@@ -258,7 +259,7 @@ export function MissingLibraryRecovery({
         )}
         {statusMessage && <span className="cb-diag-missing-ok">{statusMessage}</span>}
         {installError && <span role="alert" className="cb-arduino-add-file-err">{installError}</span>}
-      </form>
+      </form>}
     </Modal>
   );
 }

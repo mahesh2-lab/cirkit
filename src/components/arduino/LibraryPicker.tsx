@@ -4,6 +4,7 @@ import { Modal } from "../ui/modal";
 import type { SketchFile } from "../../simulation/microcontrollers/arduino/sketch";
 import { COMMON_ARDUINO_LIBRARIES, ESP32_ARDUINO_LIBRARY_NAMES, ESP32_ONLY_ARDUINO_LIBRARIES } from "../../simulation/microcontrollers/arduino/libraries";
 import {
+  isLibraryPreinstalled,
   isValidLibraryName,
   validateLibraryInstallUrl,
   type LibrarySearchCandidate,
@@ -31,11 +32,13 @@ export function LibraryPicker({ partId, boardId, libraries, activeFile, onClose 
   const [newLibraryError, setNewLibraryError] = useState<string | null>(null);
   const [statusMessage, setStatusMessage] = useState<string | null>(null);
 
+  const canInstall = process.env.NODE_ENV === "development";
   const query = librarySearch.trim().toLowerCase();
   const availableLibraries = boardId === "esp32-devkit-v1"
     ? [...COMMON_ARDUINO_LIBRARIES, ...ESP32_ONLY_ARDUINO_LIBRARIES]
     : COMMON_ARDUINO_LIBRARIES;
   const filteredLibraries = availableLibraries.filter((library) =>
+    (canInstall || isLibraryPreinstalled(library.name, boardId)) &&
     (boardId !== "esp32-devkit-v1" || ESP32_ARDUINO_LIBRARY_NAMES.has(library.name.toLowerCase())) &&
     `${library.name} ${library.include} ${library.description}`.toLowerCase().includes(query)
   );
@@ -132,7 +135,7 @@ export function LibraryPicker({ partId, boardId, libraries, activeFile, onClose 
       <header className="cb-arduino-library-heading">
         <div>
           <h2 id="cb-arduino-library-title">Arduino libraries</h2>
-          <p>Include a built-in library, search the Arduino index, or install from a URL.</p>
+          <p>{canInstall ? "Include a built-in library, search the Arduino index, or install from a URL." : "Include a library available in the compiler."}</p>
         </div>
         <button type="button" className="cb-arduino-library-dismiss" aria-label="Close library picker" onClick={onClose}>
           <X size={18} />
@@ -201,12 +204,12 @@ export function LibraryPicker({ partId, boardId, libraries, activeFile, onClose 
 
         {filteredLibraries.length === 0 && onlineResults.length === 0 && !searchingOnline && (
           <p className="cb-arduino-library-empty">
-            No matching libraries found. Try installing by exact name or URL below.
+            {canInstall ? "No matching libraries found. Try installing by exact name or URL below." : "No matching preinstalled libraries found."}
           </p>
         )}
       </div>
 
-      <form
+      {canInstall && <form
         className="cb-arduino-library-custom"
         onSubmit={(e) => {
           e.preventDefault();
@@ -273,7 +276,7 @@ export function LibraryPicker({ partId, boardId, libraries, activeFile, onClose 
         </div>
         {statusMessage && <span className="cb-diag-missing-ok">{statusMessage}</span>}
         {newLibraryError && <span role="alert" className="cb-arduino-add-file-err">{newLibraryError}</span>}
-      </form>
+      </form>}
     </Modal>
   );
 }
