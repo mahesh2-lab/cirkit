@@ -48,7 +48,9 @@ describe("project database ownership", () => {
 
     expect(findMany).toHaveBeenCalledWith({
       where: { userId: "user-one" },
-      orderBy: { updatedAt: "desc" },
+      orderBy: [{ updatedAt: "desc" }, { id: "asc" }],
+      skip: 0,
+      take: 21,
     });
   });
 
@@ -108,23 +110,25 @@ describe("project database ownership", () => {
   });
 
   it("creates a project owned by the authenticated user", async () => {
-    const create = vi
-      .spyOn(prisma.project, "create")
-      .mockResolvedValue({
-        id: "created-id",
-        userId: "user-one",
-        name: "Circuit",
-        parts: [],
-        wires: [],
-        notes: [],
-        viewport: { panX: 0, panY: 0, zoom: 1 },
-        visibility: "PRIVATE",
-        publishedAt: null,
-        license: "ALL_RIGHTS_RESERVED", moderatedAt: null,
-        forkedFromId: null,
-        forkedFromOwnerName: null,
-        updatedAt: new Date(),
-      });
+    const count = vi.fn().mockResolvedValue(0);
+    const create = vi.fn().mockResolvedValue({
+      id: "created-id",
+      userId: "user-one",
+      name: "Circuit",
+      parts: [],
+      wires: [],
+      notes: [],
+      viewport: { panX: 0, panY: 0, zoom: 1 },
+      visibility: "PRIVATE",
+      publishedAt: null,
+      license: "ALL_RIGHTS_RESERVED", moderatedAt: null,
+      forkedFromId: null,
+      forkedFromOwnerName: null,
+      updatedAt: new Date(),
+    });
+    vi.spyOn(prisma, "$transaction").mockImplementationOnce(async (fn) =>
+      fn({ project: { count, create } } as never),
+    );
 
     const created = await createProjectInDb({
       userId: "user-one",
