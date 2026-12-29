@@ -36,25 +36,21 @@ export function MissingLibraryRecovery({
   const [installError, setInstallError] = useState<string | null>(null);
   const [showUrlForm, setShowUrlForm] = useState(false);
   const [libraryUrl, setLibraryUrl] = useState("");
+  const searchScope = `${boardId ?? ""}\0${missingHeaders.join("\0")}`;
+
+  const getHeaderState = (header: string): HeaderSearchState =>
+    searches[`${searchScope}\0${header}`] ?? {
+      loading: true,
+      candidates: matchCatalogLibraries(header, boardId),
+    };
 
   useEffect(() => {
     if (missingHeaders.length === 0) return;
     let cancelled = false;
 
-    const initial: Record<string, HeaderSearchState> = {};
-    for (const header of missingHeaders) {
-      initial[header] = {
-        loading: true,
-        candidates: matchCatalogLibraries(header, boardId),
-      };
-    }
-    setSearches(initial);
-    setInstallError(null);
-    setStatusMessage(null);
-    setShowUrlForm(false);
-
     void Promise.all(
       missingHeaders.map(async (header) => {
+        const key = `${searchScope}\0${header}`;
         try {
           const params = new URLSearchParams({ q: header });
           if (boardId) params.set("boardId", boardId);
@@ -64,7 +60,7 @@ export function MissingLibraryRecovery({
           if (cancelled) return;
           setSearches((prev) => ({
             ...prev,
-            [header]: {
+            [key]: {
               loading: false,
               candidates: Array.isArray(data.results) && data.results.length > 0
                 ? data.results
@@ -75,7 +71,7 @@ export function MissingLibraryRecovery({
           if (cancelled) return;
           setSearches((prev) => ({
             ...prev,
-            [header]: {
+            [key]: {
               loading: false,
               candidates: matchCatalogLibraries(header, boardId),
               error: "Could not search the online library index.",
@@ -88,7 +84,7 @@ export function MissingLibraryRecovery({
     return () => {
       cancelled = true;
     };
-  }, [missingHeaders, boardId]);
+  }, [missingHeaders, boardId, searchScope]);
 
   if (missingHeaders.length === 0) return null;
 
@@ -129,8 +125,8 @@ export function MissingLibraryRecovery({
 
   const canInstall = process.env.NODE_ENV === "development";
   const anyNotFound = missingHeaders.some((h) => {
-    const state = searches[h];
-    return state && !state.loading && state.candidates.length === 0;
+    const state = getHeaderState(h);
+    return !state.loading && state.candidates.length === 0;
   });
 
   return (
@@ -165,8 +161,8 @@ export function MissingLibraryRecovery({
 
       <div className="cb-arduino-library-list">
         {missingHeaders.map((header) => {
-          const state = searches[header];
-          const candidates = state?.candidates ?? [];
+          const state = getHeaderState(header);
+          const candidates = state.candidates;
           return (
             <div key={header}>
               {state?.loading && candidates.length === 0 && (

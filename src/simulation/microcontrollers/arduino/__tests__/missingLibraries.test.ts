@@ -32,10 +32,11 @@ describe('missingLibraries', () => {
       suggestedName: 'Adafruit SSD1306',
     });
 
-    const zip = validateLibraryInstallUrl('https://example.com/releases/MySensor-1.2.0.zip');
+    const zip = validateLibraryInstallUrl('https://downloads.arduino.cc/libraries/github.com/adafruit/MySensor-1.2.0.zip');
     expect(zip.ok).toBe(true);
     if (zip.ok) expect(zip.kind).toBe('zip');
 
+    expect(validateLibraryInstallUrl('https://example.com/releases/MySensor-1.2.0.zip').ok).toBe(false);
     expect(validateLibraryInstallUrl('http://github.com/adafruit/Adafruit_SSD1306').ok).toBe(false);
     expect(validateLibraryInstallUrl('https://127.0.0.1/lib.zip').ok).toBe(false);
     expect(validateLibraryInstallUrl('https://localhost/lib.zip').ok).toBe(false);

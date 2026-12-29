@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link2, Loader2, Search, X } from "lucide-react";
 import { Modal } from "../ui/modal";
 import type { SketchFile } from "../../simulation/microcontrollers/arduino/sketch";
@@ -34,9 +34,13 @@ export function LibraryPicker({ partId, boardId, libraries, activeFile, onClose 
 
   const canInstall = process.env.NODE_ENV === "development";
   const query = librarySearch.trim().toLowerCase();
-  const availableLibraries = boardId === "esp32-devkit-v1"
-    ? [...COMMON_ARDUINO_LIBRARIES, ...ESP32_ONLY_ARDUINO_LIBRARIES]
-    : COMMON_ARDUINO_LIBRARIES;
+  const availableLibraries = useMemo(
+    () =>
+      boardId === "esp32-devkit-v1"
+        ? [...COMMON_ARDUINO_LIBRARIES, ...ESP32_ONLY_ARDUINO_LIBRARIES]
+        : COMMON_ARDUINO_LIBRARIES,
+    [boardId]
+  );
   const filteredLibraries = availableLibraries.filter((library) =>
     (canInstall || isLibraryPreinstalled(library.name, boardId)) &&
     (boardId !== "esp32-devkit-v1" || ESP32_ARDUINO_LIBRARY_NAMES.has(library.name.toLowerCase())) &&
@@ -46,13 +50,8 @@ export function LibraryPicker({ partId, boardId, libraries, activeFile, onClose 
   // Debounced search against the Arduino Library Manager index for any library not in the local catalog.
   useEffect(() => {
     const raw = librarySearch.trim();
-    if (raw.length < 2) {
-      setOnlineResults([]);
-      setSearchingOnline(false);
-      return;
-    }
+    if (raw.length < 2) return;
     let cancelled = false;
-    setSearchingOnline(true);
     const timer = setTimeout(async () => {
       try {
         const params = new URLSearchParams({ q: raw });
@@ -149,7 +148,16 @@ export function LibraryPicker({ partId, boardId, libraries, activeFile, onClose 
           type="search"
           value={librarySearch}
           placeholder="Search libraries or headers (e.g. Adafruit_SSD1306.h)…"
-          onChange={(e) => setLibrarySearch(e.target.value)}
+          onChange={(e) => {
+            const next = e.target.value;
+            setLibrarySearch(next);
+            if (next.trim().length < 2) {
+              setOnlineResults([]);
+              setSearchingOnline(false);
+            } else {
+              setSearchingOnline(true);
+            }
+          }}
         />
         {searchingOnline && <Loader2 size={14} className="cb-spin" aria-label="Searching online index" />}
       </label>
