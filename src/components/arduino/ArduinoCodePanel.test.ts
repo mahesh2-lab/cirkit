@@ -54,7 +54,7 @@ describe("Arduino code panel", () => {
         "uno-b": { output: "uno-b-output", baudRate: 115200, lineEnding: "" },
       },
     });
-    const html = renderToStaticMarkup(createElement(ArduinoCodePanel, { disabledBoardIds: [] }));
+    const html = renderToStaticMarkup(createElement(ArduinoCodePanel));
     for (const suffix of [".ino", "-library", "-output"]) {
       expect(html).toContain(shown + suffix);
       expect(html).not.toContain(other + suffix);

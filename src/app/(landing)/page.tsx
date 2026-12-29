@@ -1,4 +1,5 @@
-import devicesRegistry from "../../../devices.json";
+import { prisma } from "../../lib/db";
+import { RETIRED_DEVICE_IDS } from "../../lib/catalog";
 import { HeroCircuitArtwork } from "../../components/HeroCircuitArtwork";
 import {
   LandingClient,
@@ -37,7 +38,7 @@ const WORKBENCH_VIEWS: LandingWorkbenchView[] = [
     alt: `${BRAND_NAME} live workspace showing a working motor and LED circuit`,
   },
   {
-    title: "Clean Diagram",
+    title: "Schematic",
     category: "A neat wiring diagram you can save or print anytime",
     ...siteAssets.showcase.schematic,
     alt: `${BRAND_NAME} clean circuit diagram view with export buttons`,
@@ -50,7 +51,7 @@ const WORKBENCH_VIEWS: LandingWorkbenchView[] = [
   },
   {
     title: "Parts Library",
-    category: `${devicesRegistry.devices.length} ready-to-use components with clear details`,
+    category: "Browse ready-to-use components with clear details",
     ...siteAssets.showcase.library,
     alt: `${BRAND_NAME} parts library showing available components and pin layouts`,
   },
@@ -58,28 +59,28 @@ const WORKBENCH_VIEWS: LandingWorkbenchView[] = [
 
 const ENGINE_CAPABILITIES: LandingEngineCapability[] = [
   {
-    name: "Instant live results",
+    name: "Live simulation",
     tag: "Real-time",
     detail:
-      "Shows what happens across your whole circuit right away as you connect wires or adjust dials.",
+      "Run a simulation to inspect voltage, current and modeled component behavior as you experiment.",
   },
   {
-    name: "Smart wire tracking",
+    name: "Automatic connection tracking",
     tag: "Automatic",
     detail:
-      "Knows which parts are connected together automatically, no matter how you draw your wires.",
+      "Track connected terminals and inspect how wires form electrical nets.",
   },
   {
-    name: "Safety alerts",
+    name: "Simulation warnings",
     tag: "Warnings",
     detail:
-      "Warns you right away if an LED gets too much power or a battery limit is reached.",
+      "See model warnings for conditions such as excessive LED current or a source limit. These do not certify physical circuit safety.",
   },
   {
-    name: "One-click download",
+    name: "Schematic export",
     tag: "Export",
     detail:
-      "Download a crisp diagram image or a print-ready PDF of your circuit whenever you need it.",
+      "Export a diagram image or PDF from the schematic view for your project notes.",
   },
 ];
 
@@ -128,8 +129,14 @@ async function getSafeSession() {
 }
 
 export default async function HomePage() {
-  const session = await getSafeSession();
-  const devices = devicesRegistry.devices as RegistryDevice[];
+  const [session, devices] = await Promise.all([
+    getSafeSession(),
+    prisma.device.findMany({
+      where: { visible: true, id: { notIn: RETIRED_DEVICE_IDS } },
+      select: { id: true, name: true, category: true },
+      orderBy: [{ sortOrder: "asc" }, { name: "asc" }],
+    }).catch(() => []),
+  ]);
 
   return (
     <>

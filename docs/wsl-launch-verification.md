@@ -7,7 +7,7 @@ Intended public origin: `https://cirkit.heymahesh.in`. The audit does not change
 Open your normal Ubuntu/WSL2 terminal (not an administrator/root shell). Install Node 24, rootless Podman with cgroup v2, curl and OpenSSL using your distribution/vendor's official installation instructions. Ensure Podman can run a rootless container. Then run:
 
 ```bash
-cd /mnt/c/Users/azure/Documents/projects/Electro
+cd /mnt/c/Users/azure/Documents/projects/Cirkit/Cirkit
 bash -n scripts/verify-launch-wsl.sh
 bash scripts/verify-launch-wsl.sh 2>&1 | tee cirkit-wsl-audit.log
 ```

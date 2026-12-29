@@ -1,18 +1,20 @@
+@import "./brand.css";
+
 /* Shared workbench tokens, actions and content states. */
 :root {
   --bg-app: #f4f4f5;
-  --bg-surface: #ffffff;
+  --bg-surface: var(--brand-white);
   --bg-sidebar: #fafafa;
   --bg-hover: #ececef;
-  --bg-active: #e7eef4;
+  --bg-active: var(--brand-accent-selected);
   --border-subtle: #e4e4e7;
   --border-strong: #d4d4d8;
-  --text-primary: #18181b;
+  --text-primary: var(--brand-ink);
   --text-secondary: #52525b;
   --text-muted: #71717a;
-  --accent: #1e5a8a;
-  --accent-hover: #17476e;
-  --accent-soft: #eef4f8;
+  --accent: var(--brand-accent);
+  --accent-hover: var(--brand-accent-hover);
+  --accent-soft: var(--brand-accent-soft);
   --sim-green: #166534;
   --sim-green-hover: #14532d;
   --danger: #b42318;

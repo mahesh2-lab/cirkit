@@ -13,12 +13,18 @@ export function CompilerDiagnostics({ partId, activeBoard, onJump }: CompilerDia
   const telemetry = useArduinoStore(s => s.telemetryByPart[partId]);
   const runtimeLogs = useArduinoStore(s => s.runtimeLogs);
 
+  const diagnostics = compileState?.diagnostics ?? [];
+  const hasErrorBanner =
+    Boolean(compileState?.errorMessage) &&
+    (diagnostics.length === 0 ||
+      diagnostics[0]?.message !== compileState?.errorMessage);
+
   return (
     <div className="cb-diag-pane">
-      {compileState?.errorMessage && (
+      {hasErrorBanner && (
         <div className="cb-diag-banner err">
           <OctagonAlert size={14} />
-          <span>{compileState.errorMessage}</span>
+          <span>{compileState?.errorMessage}</span>
         </div>
       )}
 
@@ -35,16 +41,14 @@ export function CompilerDiagnostics({ partId, activeBoard, onJump }: CompilerDia
         </div>
       )}
 
-      {(compileState?.diagnostics.length ?? 0) > 0 && (
+      {diagnostics.length > 0 && (
         <div className="cb-diag-list">
-          {compileState?.diagnostics.map((d, idx) => (
+          {diagnostics.map((d, idx) => (
             <button
               key={idx}
               type="button"
               className={`cb-diag-item ${d.severity}`}
-              onClick={() =>
-                onJump(d.file, d.line, d.column)
-              }
+              onClick={() => onJump(d.file, d.line, d.column)}
             >
               <span className="cb-diag-loc">
                 {d.file}:{d.line}:{d.column}
@@ -56,36 +60,17 @@ export function CompilerDiagnostics({ partId, activeBoard, onJump }: CompilerDia
       )}
 
       {compileState?.lastResult?.stderr &&
-        (compileState?.diagnostics.length ?? 0) === 0 &&
+        diagnostics.length === 0 &&
         !compileState.lastResult.ok && (
           <pre className="cb-diag-raw">
             {compileState.lastResult.stderr}
           </pre>
         )}
 
-      {activeBoard && (
-        <div className="cb-diag-telemetry">
-          <div>
-            <strong>Board:</strong> {activeBoard.name} ({activeBoard.mcu})
-          </div>
-          <div>
-            <strong>Supply:</strong> {activeBoard.vcc} V
-          </div>
-          <div>
-            <strong>Unsupported:</strong>{" "}
-            {Object.entries(activeBoard.availablePeripherals)
-              .filter(([, level]) => level === "unsupported")
-              .map(([name]) => name.toUpperCase())
-              .join(", ") || "None"}
-          </div>
-          <div>
-            <strong>Partial:</strong>{" "}
-            {Object.entries(activeBoard.availablePeripherals)
-              .filter(([, level]) => level === "partial")
-              .map(([name]) => name.toUpperCase())
-              .join(", ") || "None"}
-          </div>
-        </div>
+      {!compileState?.lastResult && !compileState?.errorMessage && !telemetry && (
+        <p className="cb-diag-empty">
+          No diagnostics yet. Compile your sketch to check for errors.
+        </p>
       )}
 
       {telemetry && (

@@ -31,7 +31,7 @@ if podman image exists "$test_image"; then
   check 'Non-native unit and route regression tests' podman run --rm "$test_image" npx vitest run src --exclude '**/arduinoCompiler.test.ts' --exclude '**/avrBoardFirmwareFeatures.test.ts' --exclude '**/avrFirmwareHardwareBridge.test.ts' --exclude '**/rp2040Integration.test.ts'
 fi
 check 'Production app build' podman build --target runner -t "$app_image" .
-check 'Pinned AVR job image' podman build --target compiler-job --build-arg "TARGETARCH=$arch" -t "$job_image" .
+check 'Pinned AVR/RP2040 job image' podman build --target compiler-job --build-arg "TARGETARCH=$arch" -t "$job_image" .
 check 'Linux firmware test image (AVR and Pico)' podman build --target firmware-verification --build-arg "TARGETARCH=$arch" -t "$firmware_image" .
 if podman image exists "$firmware_image"; then
   check 'Complete application tests including native firmware' podman run --rm "$firmware_image" npm test -- src
@@ -60,7 +60,7 @@ if podman image exists "$app_image"; then
     podman run --rm --network "$net" -e "DATABASE_URL=postgresql://cirkit:$password@$db:5432/cirkit_restore?schema=public" "$app_image" npx prisma migrate status
   }
   check 'Fresh schema backup and restore rehearsal' restore_probe
-  podman run -d --name "$web" --network "$net" -p "127.0.0.1:$port:3000" -e "DATABASE_URL=$db_url" -e "BETTER_AUTH_SECRET=$auth_secret" -e "BETTER_AUTH_URL=http://127.0.0.1:$port" -e ENABLE_SEARCH_INDEXING=false -e ENABLE_ESP32=false -e ENABLE_RP2040=false "$app_image" >/dev/null
+  podman run -d --name "$web" --network "$net" -p "127.0.0.1:$port:3000" -e "DATABASE_URL=$db_url" -e "BETTER_AUTH_SECRET=$auth_secret" -e "BETTER_AUTH_URL=http://127.0.0.1:$port" -e ENABLE_SEARCH_INDEXING=false "$app_image" >/dev/null
   for _ in {1..60}; do if curl -fsS "http://127.0.0.1:$port/api/health" >/dev/null; then break; fi; sleep 1; done
   check 'Local production HTTP smoke' env CIRKIT_AUDIT_URL="http://127.0.0.1:$port" CIRKIT_AUDIT_DISPOSABLE_DB=1 node scripts/verify-launch-http.mjs
 fi

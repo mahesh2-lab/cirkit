@@ -1,8 +1,12 @@
-export const BETA_DEVICES = new Set(["esp32-devkit-v1", "rpi-pico", "ldr-module"]);
+import type { DeviceDefinition } from "../types/circuit";
+
+export const BETA_DEVICES = new Set(["ldr-module"]);
+
+export function isComponentVisible(device: Pick<DeviceDefinition, "id" | "visible">, options: string[]) {
+  return device.visible !== false && (!BETA_DEVICES.has(device.id) || options.includes(device.id));
+}
 
 export const betaOptions = [
-  ["esp32-devkit-v1", "ESP32 DevKit V1", "Show the 38-pin board under Microcontrollers."],
-  ["rpi-pico", "Raspberry Pi Pico", "Show the RP2040 board under Microcontrollers."],
   ["ldr-module", "LDR light sensor", "Add the legacy light sensor to the component library."],
   ["quickPlace", "Single-click placement", "Click a component once to place it on the canvas."],
   ["compact", "Compact grid", "Fit more components in the panel with smaller previews."],
@@ -12,7 +16,7 @@ export const betaOptions = [
 export type BetaPreferences = { enabled: boolean; options: string[] };
 export const defaultBeta: BetaPreferences = {
   enabled: false,
-  options: ["esp32-devkit-v1", "rpi-pico"],
+  options: [],
 };
 
 export function isBetaOption(value: unknown): boolean {

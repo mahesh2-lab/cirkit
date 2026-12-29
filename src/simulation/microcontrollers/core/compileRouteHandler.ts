@@ -1,7 +1,6 @@
 import { readJsonRequestBody } from "../../../utils/requestBody";
 import { NextResponse } from 'next/server';
 import { getCurrentSession } from '../../../utils/auth';
-import { getDisabledMcuBoardIds } from '../../../lib/mcuAvailability';
 import { acquireCompilerSlot, rateLimit, rateLimitResponse } from '../../../lib/apiSecurity';
 import { captureSentryException } from '../../../lib/sentry';
 import { recordUserActivity } from '../../../lib/retention';
@@ -33,12 +32,6 @@ export async function handleFirmwareCompilePost(
     }
     const raw = parsed.value;
     const { board, target, files, libraries } = validateFirmwareCompilationRequest(raw);
-    if (getDisabledMcuBoardIds().includes(board.id)) {
-      return NextResponse.json(
-        { error: `${board.name} is unavailable on this deployment.` },
-        { status: 403 }
-      );
-    }
     const config = compilerRunnerConfig();
     const release = acquireCompilerSlot(session.user.id);
     if (!release) return rateLimitResponse(5);

@@ -375,7 +375,7 @@ export const DashboardClient: React.FC<{
                   className="cb-home-resume"
                   aria-labelledby="cb-home-resume-title"
                 >
-                  <h2 id="cb-home-resume-title">Continue</h2>
+                  <h2 id="cb-home-resume-title">{featuredProject ? "Continue building" : "Start building"}</h2>
                   {featuredProject ? (
                     <article className="cb-home-resume-card">
                       <button
@@ -421,8 +421,8 @@ export const DashboardClient: React.FC<{
                         strokeWidth={1.7}
                         aria-hidden="true"
                       />
-                      <h3>No projects yet</h3>
-                      <p>Start a circuit or choose a template.</p>
+                        <h3>Build your first circuit</h3>
+                        <p>Create a blank project or start with a working template.</p>
                       <LoadingButton
                         className="cb-dash-button primary"
                         loading={creatingBlank}
@@ -664,7 +664,7 @@ export const DashboardClient: React.FC<{
               <div className="cb-app-state cb-app-empty">
                 <CircuitBoard size={26} strokeWidth={1.7} aria-hidden="true" />
                 <h2>No projects yet</h2>
-                <p>Use New project to start your first circuit.</p>
+                <p>Create a project to start wiring and simulating your first circuit.</p>
               </div>
             )}
           </section>

@@ -19,6 +19,16 @@ describe('deviceLoader', () => {
     vi.restoreAllMocks();
   });
 
+  it('preserves visibility flags and rejects non-boolean values', () => {
+    const raw = makeValidRegistry();
+    raw.devices[0].visible = false;
+    expect(validateDevicesRegistry(raw).devices[0].visible).toBe(false);
+    delete raw.devices[0].visible;
+    expect(validateDevicesRegistry(raw).devices[0].visible).toBeUndefined();
+    raw.devices[0].visible = 'false';
+    expect(() => validateDevicesRegistry(raw)).toThrow(/visible.*boolean/);
+  });
+
   it('validates the actual root devices.json successfully', () => {
     const registry = validateDevicesRegistry(rootDevicesRaw);
     expect(registry.version).toBe(1);

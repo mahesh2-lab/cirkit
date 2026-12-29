@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { listDevicesFromDb } from "../../../lib/db";
 import { getCurrentSession } from "../../../utils/auth";
+import { catalogDevices } from "../../../lib/catalog";
 
 export const dynamic = "force-dynamic";
 
@@ -12,8 +13,8 @@ export async function GET() {
         { status: 401 }
       );
     }
-    const devices = await listDevicesFromDb();
-    return NextResponse.json({ version: 1, devices }, { status: 200 });
+    const devices = catalogDevices(await listDevicesFromDb());
+    return NextResponse.json({ version: 1, devices }, { status: 200, headers: { "Cache-Control": "no-store" } });
   } catch (err) {
     console.error("Failed to query devices", err);
     return NextResponse.json(

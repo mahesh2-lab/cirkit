@@ -59,7 +59,7 @@ const WIRE_STYLE_OPTIONS: {
   },
 ];
 
-export const Toolbar: React.FC<{ simulationBlocked?: boolean }> = React.memo(({ simulationBlocked = false }) => {
+export const Toolbar: React.FC = React.memo(() => {
   const wireColor = useCircuitStore((s) => s.wireColor);
   const setWireColor = useCircuitStore((s) => s.setWireColor);
   const wireStyle = useCircuitStore((s) => s.wireStyle);
@@ -394,7 +394,6 @@ export const Toolbar: React.FC<{ simulationBlocked?: boolean }> = React.memo(({ 
         <LoadingButton
           className={`cb-sim-btn ${isSimulating ? "running" : ""}`}
           loading={simulationPending}
-            disabled={simulationBlocked && !isSimulating}
           loadingLabel="Running simulation…"
           loaderVariant="inverse"
           aria-label={
@@ -409,13 +408,11 @@ export const Toolbar: React.FC<{ simulationBlocked?: boolean }> = React.memo(({ 
                 : "Start simulation"
           }
           title={
-              simulationBlocked && !isSimulating
-                ? "This project contains an unavailable board"
-                : isCompiling
-                  ? "Compiling code…"
-                  : isSimulating
-                    ? "Stop Simulation (Space)"
-                    : "Start Simulation (Space)"
+            isCompiling
+              ? "Compiling code…"
+              : isSimulating
+                ? "Stop Simulation (Space)"
+                : "Start Simulation (Space)"
           }
           onClick={toggleSimulation}
         >

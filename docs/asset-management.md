@@ -4,7 +4,7 @@
 
 - `public/art/` — runtime circuit illustrations and the compressed login artwork. Keep circuit SVGs and audio URLs stable because saved designs and the renderer can reference them.
 - `public/showcase/` — lossless WebP screenshots. The PNG social preview is retained for social crawlers and the existing SEO URL.
-- `public/assets/brand/` — Google and GitHub sign-in icons, with retained GitHub attribution. The Cirkit mark is `public/favicon.svg`.
+- `public/assets/brand/` - Google and GitHub sign-in icons, with retained GitHub attribution, and Circuit Interlock brand SVGs, PNG icons and maskable icon. The shared UI mark is `public/favicon.svg`. Regenerate from `design-assets/originals/brand/final/` using `node scripts/generate-brand-assets.mjs`.
 - `public/audiofx/` — simulator sound effects.
 - `src/lib/siteAssets.ts` — centralized presentation asset URLs and dimensions.
 - `src/app/fonts.ts` — shared self-hosted Inter and JetBrains Mono declarations. The secondary monospace faces are loaded when needed rather than eagerly preloaded.

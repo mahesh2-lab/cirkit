@@ -6,7 +6,6 @@ import {
   validateRemoteSandboxRequest,
 } from '../../../../simulation/workers/RemoteSandboxProtocol';
 import { getCurrentSession } from '../../../../utils/auth';
-import { getDisabledMcuBoardIds } from '../../../../lib/mcuAvailability';
 import { rateLimit, rateLimitResponse } from '../../../../lib/apiSecurity';
 import { captureSentryException } from '../../../../lib/sentry';
 
@@ -36,12 +35,6 @@ export async function POST(request: Request) {
     }
     const raw = parsed.value;
     const validated = validateRemoteSandboxRequest(raw);
-    if (getDisabledMcuBoardIds().includes(validated.boardId)) {
-      return NextResponse.json(
-        { ok: false, error: 'This microcontroller is unavailable on this deployment.' },
-        { status: 403 }
-      );
-    }
 
     const runnerUrl = process.env.MCU_SANDBOX_RUNNER_URL?.trim();
     const token = process.env.MCU_SANDBOX_AUTH_TOKEN?.trim();

@@ -17,7 +17,7 @@ import { useCircuitStore } from "../store/useCircuitStore";
 import { useWorkbenchLayoutStore } from "../store/useWorkbenchLayoutStore";
 import { DeviceDefinition } from "../types/circuit";
 import { PanelSkeleton } from "./ui/CircuitLoader";
-import { BETA_DEVICES } from "./betaOptions";
+import { isComponentVisible } from "./betaOptions";
 import { useRouter } from "next/navigation";
 
 const DeviceThumb: React.FC<{ device: DeviceDefinition }> = React.memo(({ device }) => {
@@ -53,11 +53,6 @@ const SENSOR_GROUPS: Record<string, string> = {
   "flex-sensor": "Analog Sensors",
 };
 
-// Keep legacy components available to saved circuits while hiding them from the picker.
-const HIDDEN_COMPONENT_LIBRARY_DEVICE_IDS = new Set([
-  "i2c-tmp102",
-  "spi-max6675",
-]);
 const displayCategory = (device: DeviceDefinition) => SENSOR_GROUPS[device.id] ?? device.category;
 
 export const RightSidebar = React.memo(({ betaOptions = [] }: { betaOptions: string[] }) => {
@@ -139,13 +134,11 @@ export const RightSidebar = React.memo(({ betaOptions = [] }: { betaOptions: str
   };
 
   const library = useMemo(
-    () => devices.filter(({ id }) =>
-      !HIDDEN_COMPONENT_LIBRARY_DEVICE_IDS.has(id) &&
-      (!BETA_DEVICES.has(id) || betaOptions.includes(id))
-    ),
+    () => devices.filter(device => isComponentVisible(device, betaOptions)),
     [devices, betaOptions],
   );
   const categories = useMemo(() => Array.from(new Set(library.map(displayCategory))), [library]);
+  const activeCategory = categories.includes(category) ? category : "ALL";
 
   const quickPlace = (deviceId: string) => {
     if (isSimulating) return;
@@ -178,7 +171,7 @@ export const RightSidebar = React.memo(({ betaOptions = [] }: { betaOptions: str
     const q = search.trim().toLowerCase();
     const filtered = library.filter((dev) => {
       const group = displayCategory(dev);
-      if (category !== "ALL" && group !== category) return false;
+      if (activeCategory !== "ALL" && group !== activeCategory) return false;
       if (!q) return true;
       return (
         dev.name.toLowerCase().includes(q) ||
@@ -197,7 +190,7 @@ export const RightSidebar = React.memo(({ betaOptions = [] }: { betaOptions: str
       }
     }
     return map;
-  }, [library, categories, category, search]);
+  }, [library, categories, activeCategory, search]);
 
   const handleDragStart = (e: React.DragEvent, deviceId: string) => {
     if (isSimulating) {
@@ -284,7 +277,7 @@ export const RightSidebar = React.memo(({ betaOptions = [] }: { betaOptions: str
                 id="cb-component-category"
                 name="componentCategory"
                 className="cb-sidebar-select"
-                value={category}
+                value={activeCategory}
                 onChange={(e) => setCategory(e.target.value)}
                 aria-label="Filter component category"
               >

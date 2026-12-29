@@ -61,8 +61,6 @@ jobs:
       BETTER_AUTH_URL: ${{ vars.BETTER_AUTH_URL }}
       BETTER_AUTH_SECRET: ${{ secrets.CI_BETTER_AUTH_SECRET }}
       ENABLE_SEARCH_INDEXING: ${{ vars.ENABLE_SEARCH_INDEXING || 'false' }}
-      ENABLE_ESP32: ${{ vars.ENABLE_ESP32 || 'false' }}
-      ENABLE_RP2040: ${{ vars.ENABLE_RP2040 || 'false' }}
     steps:
       - name: Verify required CI secrets and variables
         run: |
@@ -116,8 +114,6 @@ jobs:
             -e BETTER_AUTH_URL \
             -e BETTER_AUTH_SECRET \
             -e ENABLE_SEARCH_INDEXING \
-            -e ENABLE_ESP32 \
-            -e ENABLE_RP2040 \
             "${IMAGE}:${GITHUB_SHA}"
           for i in $(seq 1 24); do
             if curl -fsS --max-time 5 http://127.0.0.1:3000/api/health > /dev/null; then

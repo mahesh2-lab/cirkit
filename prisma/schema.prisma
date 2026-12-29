@@ -104,6 +104,7 @@ model Device {
   art        String
   pins       Json     @db.JsonB
   properties Json     @db.JsonB
+  visible    Boolean  @default(true)
   sortOrder  Int      @default(0) @map("sort_order")
   updatedAt  DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
 

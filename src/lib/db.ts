@@ -1,6 +1,6 @@
 import "server-only";
 import { BRAND_NAME } from "./brand";
-import { catalogDevices } from "./catalog";
+import { catalogDevices, RETIRED_DEVICE_IDS } from "./catalog";
 import { publicProjectScene } from "./publicProject";
 import { canPublishWithLicense, isProjectLicense, type ProjectLicense } from "./projectLicensing";
 import fs from "node:fs/promises";
@@ -67,17 +67,10 @@ async function syncMissingBuiltInDevices(): Promise<void> {
     (device) => device.id === "piezo-buzzer"
   );
   const signature = `${builtInIds.join("\0")}\0${esp32PinSignature ?? ""}\0${esp32PropertySignature}\0${buzzerSeed?.name ?? ""}`;
-  if (signature === lastSyncedBuiltInIds) return;
 
   const existing = await prisma.device.findMany({
     select: { id: true },
   });
-
-  if (existing.length === 0) {
-    await replaceDevicesInDb(validated.devices);
-    lastSyncedBuiltInIds = signature;
-    return;
-  }
 
   const existingIds = new Set(existing.map((d) => d.id));
   const missingBuiltIns = validated.devices
@@ -95,11 +88,14 @@ async function syncMissingBuiltInDevices(): Promise<void> {
         art: device.art,
         pins: toJsonInput(device.pins),
         properties: deviceProperties(device.properties, device.customSvg),
+        visible: device.visible ?? true,
         sortOrder,
       })),
       skipDuplicates: true,
     });
   }
+
+  if (signature === lastSyncedBuiltInIds) return;
 
   // Upgrade the original 30-pin ESP32 catalog row to the SVG-matched 38-pin
   // definition. Keep its existing properties so user preferences survive.
@@ -166,13 +162,14 @@ export async function listDevicesFromDb(): Promise<DeviceDefinition[]> {
 function decodeDevices(rows: Device[]) {
   return validateDevicesRegistry({
     version: 1,
-    devices: rows.map((row) => ({
+    devices: rows.filter(row => !RETIRED_DEVICE_IDS.includes(row.id)).map((row) => ({
       id: row.id,
       name: row.name,
       category: row.category,
       refPrefix: row.refPrefix,
       model: row.model,
       art: row.art,
+      visible: row.visible,
       pins: row.pins,
       ...readDeviceProperties(row.properties),
     })),
@@ -216,6 +213,7 @@ export async function replaceDevicesInDb(
         art: device.art,
         pins: toJsonInput(device.pins),
         properties: deviceProperties(device.properties, device.customSvg),
+        visible: device.visible ?? true,
         sortOrder,
       })),
     });

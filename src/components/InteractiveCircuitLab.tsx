@@ -5,6 +5,7 @@ import Link from "next/link";
 import { AlertTriangle, ArrowRight, Check, Minus } from "lucide-react";
 import { motion, useReducedMotion } from "motion/react";
 import styles from "../app/landing.module.css";
+import { BRAND_ACTIONS } from "../lib/brand";
 
 export type CircuitLabFocus =
   | "idle"
@@ -1253,7 +1254,7 @@ export function InteractiveCircuitLab({
             href={isLoggedIn ? "/editor" : "/signup"}
             className={styles.benchOpenLink}
           >
-            <span>{isLoggedIn ? "Open in editor" : "Open this in the editor"}</span>
+              <span>{isLoggedIn ? "Open editor" : BRAND_ACTIONS.createAccount}</span>
             <ArrowRight size={14} strokeWidth={1.75} aria-hidden="true" />
           </Link>
         </aside>

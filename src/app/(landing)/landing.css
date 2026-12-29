@@ -15,5 +15,5 @@ body {
   width: 100%;
   min-height: 100%;
   overflow-x: clip;
-  background: #f6f8f6;
+  background: var(--brand-paper);
 }

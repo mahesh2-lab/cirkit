@@ -34,7 +34,7 @@ A unified browser workbench combining visual circuit wiring, clean schematic and
 - **Component registry**: 50 devices in `devices.json` across 10 categories (`Power`, `Basic`, `Input`, `Output`, `Instruments`, `Logic`, `Microcontrollers`, `Digital Sensors`, `Analog Sensors`, `Prototyping`), also served via `/api/devices` and `/devices.json`.
 - **Circuit simulation**: Real-time electrical solving, automatic wire/net tracking, and actionable safety warnings/diagnostics, with schematic export.
 - **Microcontroller simulation**:
-  - **AVR / Arduino** (`avr8js`): Arduino Uno, Nano, and Pro Mini with GPIO, ADC, Timer, Serial, and TWI/I2C LCD adapters, plus Arduino examples/libraries and compilation routes (`/api/arduino/compile`, `/api/mcu/compile`).
+  - **AVR / Arduino** (`avr8js`): Arduino Uno with GPIO, ADC, Timer, Serial, and TWI/I2C LCD adapters, plus Arduino examples/libraries and compilation routes (`/api/arduino/compile`, `/api/mcu/compile`).
   - **RP2040** (`rp2040js`): Raspberry Pi Pico runtime with GPIO, ADC, and Serial adapters running in a Web Worker.
   - **ESP32**: ESP32 DevKit V1 runtime (`esp_emu` WebAssembly) running in a Web Worker.
   - **Remote sandbox gateway**: `/api/mcu/session` is an authenticated proxy for an optional external containerized emulator runner configured via `MCU_SANDBOX_RUNNER_URL`. It returns `501` when unconfigured and never runs native emulators inside the Next.js server process.
@@ -43,7 +43,7 @@ A unified browser workbench combining visual circuit wiring, clean schematic and
 ## Brand Commitments
 
 - **Canonical brand name**: Standardized on **Cirkit** across product copy, package metadata, design docs, and headers (`X-Cirkit-User-Id`).
-- **Theme & accent reconciliation needed**: Keep a clean, light engineering-tool style. The landing page uses a green palette (`#0B2E22`, `#6EE7B7`, `#f6f8f6`), while the global workspace stylesheet (`src/styles/index.css`) uses a blue `--accent` (`#1e5a8a`) alongside `--sim-green` (`#166534`). Align the workspace accent token with the intended brand palette rather than assuming they match.
+- **Unified brand palette**: Keep a clean, light engineering-tool style. The shared PCB Emerald identity is defined in `src/styles/brand.css`: forest `#0B2E22`, emerald `#16734C`, mint `#6EE7B7`, graphite `#18181B`, and paper `#F6F8F6`. The editor uses emerald for interaction while reserving `--sim-green` (`#166534`) for simulation success. The approved tagline is **Prototype before you build.**
 
 ## Evidence on Hand
 

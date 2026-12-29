@@ -46,8 +46,9 @@ export const additionalProductGuides: SeoGuide[] = [
     heading: "About Cirkit",
     relatedPaths: ["/circuit-design-software", "/electronics-tutorials", "/arduino-simulator"],
     sections: [
-      { heading: "A workspace for learning electronics", paragraphs: ["Cirkit is a browser-based electronics design and simulation tool for hobbyists, students and makers. Its purpose is to help you assemble, understand, and revisit circuit designs before working with physical hardware."] },
-      { heading: "What you can do", paragraphs: ["Place virtual components, connect terminals, inspect schematics and component values, and run simulations. Use starter examples and tutorials to build confidence at your own pace. Sign in to save and revisit projects in your workspace."] },
+      { heading: "Prototype before you build", paragraphs: ["Cirkit is a browser-based electronics workbench for makers, students and hobbyists. Start with a circuit idea, test its modeled behavior, and refine your design before working with physical components."] },
+      { heading: "Build, simulate and understand", paragraphs: ["Place virtual components, connect terminals, inspect schematics and component values, and run simulations. Try a starter circuit or read a tutorial to build your understanding at your own pace. Sign in to save and revisit projects in your workspace."] },
+      { heading: "Our product principles", paragraphs: ["Clarity: make connections, measurements and component values easy to inspect. Experimentation: let you change one variable at a time and observe the result. Honesty: explain model limits and let users decide whether to share their projects."] },
       { heading: "Scope and support", paragraphs: ["Simulation models are approximations and do not establish that a real circuit is safe or compatible. The currently supported microcontroller and component capabilities depend on the deployed configuration. If you have questions about the tool or need account support, use the contact page."], links: [{ path: "/contact", label: "Contact Cirkit" }, { path: "/disclaimer", label: "Read the simulation disclaimer" }] },
     ],
   },
@@ -82,7 +83,7 @@ export const additionalTutorialGuides: SeoGuide[] = [
     heading: "Arduino LED blink tutorial", references: [blink],
     relatedPaths: ["/arduino-simulator", "/electronics-tutorials/choose-an-led-resistor", "/logic-gate-simulator"],
     sections: [
-      { heading: "Prepare a virtual circuit", paragraphs: ["Choose an AVR Arduino Uno, Nano or Pro Mini from the virtual parts library. Connect an LED in series with a suitable current-limiting resistor between a digital output and ground. Check LED polarity and the board's voltage rating. Use the pin number you actually connected in your sketch."] },
+      { heading: "Prepare a virtual circuit", paragraphs: ["Choose an AVR Arduino Uno from the virtual parts library. Connect an LED in series with a suitable current-limiting resistor between a digital output and ground. Check LED polarity and the board's voltage rating. Use the pin number you actually connected in your sketch."] },
       { heading: "Understand the program", paragraphs: ["In setup(), configure the selected pin with pinMode(pin, OUTPUT). In loop(), set it HIGH with digitalWrite, wait with delay, set it LOW and wait again. A 500 millisecond delay in each state gives an approximate one-second cycle. Compilation requires the configured compiler service. Run the compiled firmware and observe whether the virtual LED changes state."] },
       { heading: "Troubleshoot a sketch", paragraphs: ["First check compiler messages, then confirm that the selected target and pin match the circuit. Inspect the ground and LED orientation, and compare the model reading with your estimate. Try changing the two delays separately to make the on and off times different. An onboard LED may use a different pin on different boards, so consult the board documentation before transferring the sketch."], links: [{ path: "/arduino-simulator", label: "Explore Arduino simulator capabilities" }] },
     ],

@@ -248,6 +248,9 @@ function validateDevice(
   const refPrefix = assertNonEmptyString(rawDevice, 'refPrefix', devContext);
   const model = assertNonEmptyString(rawDevice, 'model', devContext);
   const art = assertNonEmptyString(rawDevice, 'art', devContext);
+  if (rawDevice.visible !== undefined && typeof rawDevice.visible !== 'boolean') {
+    throw new Error(`${devContext} field "visible" must be a boolean.`);
+  }
 
   if (!Array.isArray(rawDevice.pins)) {
     throw new Error(`${devContext} must have a "pins" array.`);
@@ -280,6 +283,7 @@ function validateDevice(
     refPrefix,
     model,
     art,
+    ...(rawDevice.visible !== undefined ? { visible: rawDevice.visible } : {}),
     pins,
     properties,
     ...(customSvg !== undefined ? { customSvg } : {}),
@@ -341,31 +345,6 @@ export async function loadDevicesFromUrl(url = '/devices.json'): Promise<DeviceD
   const raw: unknown = await response.json();
   const validated = validateDevicesRegistry(raw);
   return validated.devices;
-}
-
-/**
- * Validates and persists the device registry to `/api/devices` (PostgreSQL).
- */
-export async function saveDevicesRegistry(
-  devices: DeviceDefinition[]
-): Promise<{ persistedTo: 'server' }> {
-  const payload = validateDevicesRegistry({ version: 1, devices });
-  const res = await fetch('/api/devices', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(payload),
-  });
-  if (!res.ok) {
-    let message = `${res.status} ${res.statusText}`.trim();
-    try {
-      const body = (await res.json()) as { error?: string };
-      if (body.error) message = body.error;
-    } catch {
-      // ignore json parse failure
-    }
-    throw new Error(`Failed to save device registry: ${message}`);
-  }
-  return { persistedTo: 'server' };
 }
 
 /**

@@ -12,20 +12,16 @@ const behaviorOptions = betaOptions.filter(([id]) => !BETA_DEVICES.has(id));
 export function BetaSettings({
   userId,
   settings,
-  disabledBoardIds,
 }: {
   userId: string;
   settings: BetaPreferences | null;
-  disabledBoardIds: string[];
 }) {
   const { enabled, options } = settings ?? defaultBeta;
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
-  const activeCount = options.filter((id) =>
-    !disabledBoardIds.includes(id) && betaOptions.some(([optionId]) => optionId === id),
-  ).length;
+  const activeCount = options.filter((id) => betaOptions.some(([optionId]) => optionId === id)).length;
 
   function save(next: BetaPreferences | null) {
     setError(null);
@@ -61,14 +57,14 @@ export function BetaSettings({
             <span className="cb-settings-row-info">
               <span className="cb-settings-row-label">{title}</span>
               <span className="cb-settings-row-desc">
-                {disabledBoardIds.includes(id) ? "Unavailable on this deployment." : description}
+                {description}
               </span>
             </span>
             <input
               type="checkbox"
               className="cb-settings-checkbox"
-              checked={!disabledBoardIds.includes(id) && options.includes(id)}
-              disabled={pending || disabledBoardIds.includes(id)}
+              checked={options.includes(id)}
+              disabled={pending}
               onChange={(event) =>
                 save({
                   enabled,

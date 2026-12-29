@@ -1,5 +1,5 @@
 import type { MetadataRoute } from "next";
-import { BRAND_NAME } from "../lib/brand";
+import { BRAND_COLORS, BRAND_NAME } from "../lib/brand";
 import { homeSeo } from "../lib/seo";
 
 export default function manifest(): MetadataRoute.Manifest {
@@ -11,12 +11,15 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "browser",
-    theme_color: "#0B2E22",
-    background_color: "#f6f8f6",
-    icons: [192, 512].map((size) => ({
-      src: `/assets/brand/icon-${size}.png`,
-      sizes: `${size}x${size}`,
-      type: "image/png",
-    })),
+    theme_color: BRAND_COLORS.forest,
+    background_color: BRAND_COLORS.paper,
+    icons: [
+      ...[192, 512].map((size) => ({
+        src: `/assets/brand/icon-${size}.png`,
+        sizes: `${size}x${size}`,
+        type: "image/png",
+      })),
+      { src: "/assets/brand/icon-maskable-512.png", sizes: "512x512", type: "image/png", purpose: "maskable" },
+    ],
   };
 }

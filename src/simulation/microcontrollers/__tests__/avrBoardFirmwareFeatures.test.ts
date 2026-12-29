@@ -11,11 +11,7 @@ import { SimulationScheduler } from '../../core/SimulationScheduler';
 import { ArduinoCliCompiler } from '../arduino/compiler/ArduinoCompiler';
 import { COMPILED_HASH_PROP, COMPILED_HEX_PROP } from '../arduino/sketch';
 import type { BoardDefinition } from '../core/types';
-import { ARDUINO_NANO_BOARD } from '../arduino/boards/ArduinoNano';
-import {
-  ARDUINO_PRO_MINI_BOARD,
-  ARDUINO_PRO_MINI_3V3_BOARD,
-} from '../arduino/boards/ArduinoProMini';
+import { ARDUINO_UNO_BOARD } from '../arduino/boards/ArduinoUno';
 
 const devices = validateDevicesRegistry(rawDevices).devices;
 const deviceMap: Record<string, DeviceDefinition> = Object.fromEntries(
@@ -59,7 +55,7 @@ function makeWire(
   };
 }
 
-describe('real firmware on Nano and Pro Mini boards', () => {
+describe('real firmware on Arduino Uno', () => {
   const schedulers: SimulationScheduler[] = [];
 
   afterEach(async () => {
@@ -71,9 +67,7 @@ describe('real firmware on Nano and Pro Mini boards', () => {
   });
 
   it.each([
-    ARDUINO_NANO_BOARD,
-    ARDUINO_PRO_MINI_BOARD,
-    ARDUINO_PRO_MINI_3V3_BOARD,
+    ARDUINO_UNO_BOARD,
   ])(
     '$name compiles real firmware and co-simulates GPIO, ADC, PWM, and Serial',
     async (board: BoardDefinition) => {

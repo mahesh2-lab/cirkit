@@ -2700,103 +2700,6 @@ function renderMb102VoltageJumper(params: {
   );
 }
 
-function renderSmallAtmegaBoardArt(
-  ctx: DeviceArtContext,
-  boardKind: 'nano' | 'pro-mini'
-): RenderedDeviceArt {
-  const isNano = boardKind === 'nano';
-  const powered = Boolean(ctx.isRunning && (ctx.simOutput?.mcuPowered ?? true));
-  const ledDuty = ctx.isRunning ? clamp(ctx.simOutput?.mcuLedBrightness ?? 0, 0, 1) : 0;
-  const overcurrent = Boolean(ctx.isRunning && ctx.simOutput?.overcurrent);
-  const body = isNano
-    ? { x: -30, y: -79, width: 60, height: 158, radius: 5 }
-    : { x: -31, y: -66, width: 62, height: 132, radius: 4 };
-  const boardColor = isNano ? '#075f79' : '#075b83';
-  const pinTextColor = '#e0f2fe';
-  const ledPin = ctx.device.pins.find((p) => p.id === 'd13');
-
-  return {
-    bounds: { minX: -48, minY: -91, maxX: 48, maxY: 91 },
-    sparkAnchor: { x: 0, y: 0 },
-    selectionOutline: (
-      <rect x={body.x} y={body.y} width={body.width} height={body.height} rx={body.radius}
-        fill="#3b8ed7" stroke="#3b8ed7" strokeWidth={3.2} />
-    ),
-    element: (
-      <g>
-        <rect x={body.x} y={body.y} width={body.width} height={body.height} rx={body.radius}
-          fill={boardColor} stroke={overcurrent ? '#b42318' : '#073b55'} strokeWidth={overcurrent ? 1.8 : 1.1} />
-        <rect x={body.x + 3} y={body.y + 3} width={body.width - 6} height={body.height - 6}
-          rx={body.radius - 1} fill="none" stroke="#38bdf8" strokeWidth={0.55} opacity={0.55} />
-        {isNano ? (
-          <>
-            <rect x={-14} y={-90} width={28} height={20} rx={2.2} fill="#cbd5e1" stroke="#64748b" strokeWidth={0.8} />
-            <rect x={-10} y={-87} width={20} height={12} rx={1} fill="#64748b" />
-            <rect x={-22} y={-61} width={16} height={10} rx={1.3} fill="#252a30" stroke="#475569" strokeWidth={0.5} />
-            <text x={-14} y={-55} textAnchor="middle" fontSize={3.3} fill="#cbd5e1" fontFamily="JetBrains Mono, monospace">CH340</text>
-          </>
-        ) : (
-          <g>
-            <rect x={-25} y={-61} width={50} height={6} rx={1} fill="#d4af37" />
-            {[-20, -12, -4, 4, 12, 20].map((x) => <circle key={x} cx={x} cy={-58} r={1.6} fill="#0f172a" />)}
-            <text x={0} y={-49} textAnchor="middle" fontSize={3.5} fill="#e0f2fe" fontFamily="JetBrains Mono, monospace">FTDI</text>
-          </g>
-        )}
-        <g>
-          <rect x={-20} y={-19} width={40} height={32} rx={2} fill="#1e2024" stroke="#64748b" strokeWidth={0.6} />
-          <path d="M -16 -15 H 16 V 9 H -16 Z" fill="#2b2f36" />
-          <text x={0} y={-2} textAnchor="middle" fontSize={4.2} fontWeight={700} fill="#e2e8f0" fontFamily="JetBrains Mono, monospace">ATMEGA</text>
-          <text x={0} y={5} textAnchor="middle" fontSize={3.7} fill="#94a3b8" fontFamily="JetBrains Mono, monospace">328P</text>
-        </g>
-        <rect x={-9} y={23} width={18} height={8} rx={1} fill="#cbd5e1" stroke="#64748b" strokeWidth={0.5} />
-        <text x={0} y={37} textAnchor="middle" fontSize={4.4} fontWeight={800} fill="#f0f9ff" fontFamily="Inter, sans-serif">{isNano ? 'NANO' : 'PRO MINI'}</text>
-        <text x={0} y={44} textAnchor="middle" fontSize={3.8} fill="#bae6fd" fontFamily="JetBrains Mono, monospace">
-          {isNano ? '5V · 16MHz' : (ctx.device.id.endsWith('3v3') ? '3.3V · 8MHz' : '5V · 16MHz')}
-        </text>
-        <g onMouseDown={(e) => e.stopPropagation()} onClick={(e) => {
-          if (!ctx.onInteractiveAction) return;
-          e.stopPropagation();
-          ctx.onInteractiveAction('resetMcu');
-        }} style={{ cursor: ctx.onInteractiveAction ? 'pointer' : 'default' }}>
-          <title>{`Reset ${isNano ? 'Arduino Nano' : 'Arduino Pro Mini'}`}</title>
-          <rect x={-8} y={54} width={16} height={9} rx={2} fill="#cbd5e1" stroke="#64748b" strokeWidth={0.6} />
-          <circle cx={0} cy={58.5} r={3} fill="#f8fafc" stroke="#94a3b8" strokeWidth={0.5} />
-          <text x={0} y={68} textAnchor="middle" fontSize={3.3} fill="#e0f2fe" fontFamily="JetBrains Mono, monospace">RESET</text>
-        </g>
-        {powered && <circle cx={-18} cy={39} r={1.8} fill="#22c55e" />}
-        {ledPin && (
-          <g>
-            <circle cx={18} cy={39} r={2.3} fill={ledDuty > 0.02 ? '#22c55e' : '#64748b'} />
-            {ledDuty > 0.02 && <circle cx={18} cy={39} r={5 + ledDuty * 3} fill="#22c55e" fillOpacity={0.22 + ledDuty * 0.3} />}
-            <text x={22} y={40.5} fontSize={3.2} fill={pinTextColor} fontFamily="JetBrains Mono, monospace">L</text>
-          </g>
-        )}
-        {ctx.device.pins.map((pin) => (
-          <g key={pin.id}>
-            <circle cx={pin.x} cy={pin.y} r={2.5} fill="#d4af37" stroke="#92400e" strokeWidth={0.35} />
-            <circle cx={pin.x} cy={pin.y} r={1.15} fill="#111827" />
-            {(Math.abs(pin.x) > 25 || pin.id.startsWith('a')) && (
-              <text x={pin.x + (pin.x < 0 ? 4 : pin.x > 25 ? -4 : 4)} y={pin.y + 1.4}
-                textAnchor={pin.x < 0 || pin.x <= 25 ? 'start' : 'end'} fontSize={3.2} fill={pinTextColor}
-                fontFamily="JetBrains Mono, monospace" style={{ pointerEvents: 'none' }}>
-                {pin.id.toUpperCase()}
-              </text>
-            )}
-          </g>
-        ))}
-      </g>
-    ),
-  };
-}
-
-function renderArduinoNanoArt(ctx: DeviceArtContext): RenderedDeviceArt {
-  return renderSmallAtmegaBoardArt(ctx, 'nano');
-}
-
-function renderArduinoProMiniArt(ctx: DeviceArtContext): RenderedDeviceArt {
-  return renderSmallAtmegaBoardArt(ctx, 'pro-mini');
-}
-
 function renderBreadboardArt(
   ctx: DeviceArtContext,
   hasPowerSupply: boolean
@@ -4617,8 +4520,6 @@ const ART_RENDERERS: Record<string, (ctx: DeviceArtContext) => RenderedDeviceArt
   'art/gate-xnor.svg': (ctx) => renderLogicGateArt('xnor', ctx),
   'art/gate-buffer.svg': (ctx) => renderLogicGateArt('buffer', ctx),
   'art/arduino-uno.svg': renderArduinoUnoArt,
-  'art/arduino-nano.svg': renderArduinoNanoArt,
-  'art/arduino-pro-mini.svg': renderArduinoProMiniArt,
   'art/esp32-devkit-v1.svg': renderEsp32DevKitArt,
   'art/rpi-pico.svg': renderRpiPicoArt,
   'art/breadboard.svg': (ctx) => renderBreadboardArt(ctx, false),

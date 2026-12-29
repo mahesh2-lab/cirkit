@@ -14,7 +14,7 @@ inspect values, and run a simulation without leaving the workspace.
 The interface uses a light, low-decoration engineering-tool style:
 
 - Keep tool groups compact and visually related.
-- Use the blue accent to identify interactive and selected states.
+- Use the emerald accent to identify interactive and selected states.
 - Reserve the dark primary button for simulation control.
 - Keep component artwork and the dotted canvas grid legible against light
   neutral surfaces.
@@ -106,7 +106,7 @@ retry action.
 
 ## Visual tokens
 
-The editor's shared visual tokens are defined in `src/styles/ui-primitives.css`.
+The shared brand colors are defined in `src/styles/brand.css`; editor aliases and controls are defined in `src/styles/ui-primitives.css`.
 Maintain these values when extending editor controls.
 
 | Token | Value | Use |
@@ -115,15 +115,15 @@ Maintain these values when extending editor controls.
 | `--bg-surface` | `#ffffff` | Top bar, toolbar, and raised controls |
 | `--bg-sidebar` | `#fafafa` | Component library and secondary surfaces |
 | `--bg-hover` | `#ececef` | Hovered neutral controls |
-| `--bg-active` | `#e7eef4` | Selected or active soft surface |
+| `--bg-active` | `#e2f0e8` | Selected or active soft surface |
 | `--border-subtle` | `#e4e4e7` | Default dividers and control borders |
 | `--border-strong` | `#d4d4d8` | Emphasized neutral borders |
 | `--text-primary` | `#18181b` | Main text and primary controls |
 | `--text-secondary` | `#52525b` | Supporting labels and icons |
 | `--text-muted` | `#71717a` | Secondary metadata |
-| `--accent` | `#1e5a8a` | Focus, selection, and interactive emphasis |
-| `--accent-hover` | `#17476e` | Hovered accent controls |
-| `--accent-soft` | `#eef4f8` | Soft accent surface |
+| `--accent` | `#16734c` | Focus, selection, and interactive emphasis |
+| `--accent-hover` | `#125b3d` | Hovered accent controls |
+| `--accent-soft` | `#edf6f1` | Soft accent surface |
 | `--sim-green` | `#166534` | Positive confirmation states |
 | `--danger` | `#b42318` | Destructive and running-stop states |
 | `--warning` | `#a16207` | Warning emphasis |
@@ -141,7 +141,7 @@ control from the canvas.
 Keep feedback immediate and tied to the action:
 
 - Hover changes the surface or border; press feedback is brief.
-- Use a visible blue focus outline for keyboard focus.
+- Use a visible emerald focus outline for keyboard focus.
 - Use disabled styling and a not-allowed cursor when an action is unavailable.
 - Show copy confirmation briefly, and show the saved timestamp when the editor
   has one.

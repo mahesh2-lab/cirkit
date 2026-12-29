@@ -20,8 +20,6 @@ services:
     environment:
       NODE_ENV: production
       ENABLE_SEARCH_INDEXING: "${ENABLE_SEARCH_INDEXING:-false}"
-      ENABLE_ESP32: "${ENABLE_ESP32:-false}"
-      ENABLE_RP2040: "${ENABLE_RP2040:-false}"
       MCU_COMPILER_RUNNER_URL: "${MCU_COMPILER_RUNNER_URL:-}"
       MCU_COMPILER_AUTH_TOKEN: "${MCU_COMPILER_AUTH_TOKEN:-}"
     # Restrict the runner's bind address/firewall to the private application network.

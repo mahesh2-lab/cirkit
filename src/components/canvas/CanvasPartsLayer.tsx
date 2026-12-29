@@ -88,7 +88,24 @@ const CanvasPartItem: React.FC<CanvasPartItemProps> = React.memo(
       });
     }, [part, def, simOutput, isSimulating, updatePartProperty]);
 
-    if (!part || !def || !rendered) return null;
+    if (!part) return null;
+    if (!def || !rendered) {
+      return (
+        <g
+          data-part-id={part.id}
+          transform={getPartSvgTransform(part)}
+          onMouseDown={(e) => onPartMouseDown(e, part.id)}
+          onContextMenu={(e) => onPartContextMenu(e, part.id)}
+          style={{ cursor: "pointer" }}
+        >
+          <title>{part.deviceId}: unavailable component. Select and delete to remove it.</title>
+          <rect x={-65} y={-23} width={130} height={46} rx={5}
+            fill="#fff7ed" stroke={selected ? "#3b8ed7" : "#b45309"} strokeWidth={selected ? 2 : 1.2} strokeDasharray="4 2" />
+          <text y={-4} textAnchor="middle" fontSize={10} fill="#92400e">Unavailable component</text>
+          <text y={10} textAnchor="middle" fontSize={8} fill="#92400e">{part.deviceId.slice(0, 26)}</text>
+        </g>
+      );
+    }
 
     const transform = getPartSvgTransform(part);
     const warningStroke =

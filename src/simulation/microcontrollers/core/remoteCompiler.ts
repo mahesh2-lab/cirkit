@@ -15,9 +15,85 @@ export function compilerRunnerConfig(env: Record<string, string | undefined> = p
   try {
     const base = new URL(url);
     if (!["http:", "https:"].includes(base.protocol) || base.username || base.password || base.search || base.hash) throw new Error();
-    return { url: new URL("/v1/compile", base).href, token };
+    return {
+      url: new URL("/v1/compile", base).href,
+      baseUrl: base.origin,
+      token,
+    };
   } catch {
     throw new ToolchainValidationError("Compiler runner URL is invalid.", 503);
+  }
+}
+
+export interface RunnerLibrarySearchResult {
+  name: string;
+  include: string;
+  includes?: string[];
+  description: string;
+  author?: string;
+  version?: string;
+  website?: string;
+}
+
+export async function searchLibrariesRemotely(
+  config: { baseUrl: string; token: string },
+  query: string
+): Promise<RunnerLibrarySearchResult[]> {
+  try {
+    const response = await fetch(new URL("/v1/libraries/search", config.baseUrl).href, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.token}` },
+      body: JSON.stringify({ query }),
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(50_000),
+    });
+    if (!response.ok) return [];
+    const parsed = await readJsonRequestBody(response, 512 * 1024);
+    if (!parsed.ok || !parsed.value || typeof parsed.value !== "object") return [];
+    const results = (parsed.value as { results?: unknown }).results;
+    return Array.isArray(results) ? (results as RunnerLibrarySearchResult[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function installLibraryRemotely(
+  config: { baseUrl: string; token: string },
+  payload: { name?: string; url?: string }
+): Promise<{ ok: boolean; libraryName?: string; message?: string; error?: string; status: number }> {
+  try {
+    const response = await fetch(new URL("/v1/libraries/install", config.baseUrl).href, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.token}` },
+      body: JSON.stringify(payload),
+      redirect: "error",
+      cache: "no-store",
+      signal: AbortSignal.timeout(125_000),
+    });
+    const parsed = await readJsonRequestBody(response, 256 * 1024);
+    const data = parsed.ok && parsed.value && typeof parsed.value === "object"
+      ? (parsed.value as { ok?: boolean; libraryName?: string; message?: string; error?: string })
+      : {};
+    if (!response.ok || !data.ok) {
+      return {
+        ok: false,
+        error: data.error || "Library installation failed.",
+        status: response.status >= 400 ? response.status : 400,
+      };
+    }
+    return {
+      ok: true,
+      libraryName: data.libraryName,
+      message: data.message,
+      status: 200,
+    };
+  } catch {
+    return {
+      ok: false,
+      error: "Compiler runner is unavailable for library installation.",
+      status: 503,
+    };
   }
 }
 

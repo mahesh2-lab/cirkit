@@ -61,8 +61,8 @@ const PIN_PALETTE: Record<
   neutral: {
     stroke: "#52525b",
     idleFill: "#fafafa",
-    wiringFill: "#eef4f8",
-    hoverRingFill: "rgba(30, 90, 138, 0.14)",
+    wiringFill: "var(--brand-accent-soft)",
+    hoverRingFill: "rgba(var(--brand-accent-rgb), 0.14)",
   },
 };
 
@@ -196,7 +196,7 @@ const CanvasPartPins: React.FC<CanvasPartPinsProps> = React.memo(
         const pointStroke =
           polarity === "neutral"
             ? isWiring
-              ? "#1e5a8a"
+              ? "var(--brand-accent)"
               : palette.stroke
             : isWiring
               ? palette.stroke
@@ -313,7 +313,7 @@ const CanvasPartPins: React.FC<CanvasPartPinsProps> = React.memo(
           const polarity = getPinPolarity(pin);
           const palette = PIN_PALETTE[polarity];
           const activeAccent =
-            polarity === "neutral" ? "#1e5a8a" : palette.stroke;
+            polarity === "neutral" ? "var(--brand-accent)" : palette.stroke;
           const zoomScale = Math.max(zoom, 0.25);
           const pointRadius = (isDense ? 2.1 : 2.4) / zoomScale;
           const ringRadius = (isDense ? 3.6 : 4.1) / zoomScale;

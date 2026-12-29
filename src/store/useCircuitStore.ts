@@ -511,7 +511,19 @@ export const useCircuitStore = create<CircuitStoreState>((set, get) => ({
   },
 
   toggleSimulation: () => {
-    const nextSim = !get().isSimulating;
+    const state = get();
+    const nextSim = !state.isSimulating;
+    if (nextSim) {
+      if (state.devicesLoading || state.devicesError || !state.devices.length) {
+        state.showToast("Load the component library before starting simulation.", "warning");
+        return;
+      }
+      const missing = [...new Set(state.parts.filter(part => !state.deviceMap[part.deviceId]).map(part => part.deviceId))];
+      if (missing.length) {
+        state.showToast(`Unavailable components: ${missing.join(", ")}. Remove them from the circuit before simulating.`, "warning");
+        return;
+      }
+    }
     playSfx(nextSim ? "psSwitchOn" : "psSwitchOff");
     set((s) => ({
       isSimulating: !s.isSimulating,

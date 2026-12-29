@@ -2,30 +2,34 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { expect, it, vi } from "vitest";
 import { BetaSettings } from "./BetaSettings";
+import { defaultBeta, isBetaOption, isComponentVisible } from "./betaOptions";
 
 vi.mock("../app/(app)/(workspace)/profile/actions", () => ({ saveBetaSettings: vi.fn() }));
 
-it("keeps the beta switch and both board options visible but disables unavailable options", () => {
+it("removes board options but keeps unrelated beta preferences", () => {
   const html = renderToStaticMarkup(createElement(BetaSettings, {
     userId: "test",
-    settings: { enabled: true, options: ["esp32-devkit-v1", "rpi-pico", "pins"] },
-    disabledBoardIds: ["esp32-devkit-v1", "rpi-pico"],
+    settings: { enabled: true, options: ["pins"] },
   }));
   expect(html).toContain("Test as a beta user");
-  expect(html).toContain("ESP32 DevKit V1");
-  expect(html).toContain("Raspberry Pi Pico");
-  expect(html.match(/Unavailable on this deployment\./g)).toHaveLength(2);
-  expect(html.match(/<input[^>]+disabled=""[^>]*>/g)).toHaveLength(2);
-  expect(html).toContain("1 of 6 active");
+  expect(html).not.toContain("ESP32 DevKit V1");
+  expect(html).not.toContain("Raspberry Pi Pico");
+  expect(html).toContain("LDR light sensor");
+  expect(html).toContain("1 of 4 active");
+  expect(defaultBeta.options).toEqual([]);
+  expect(isBetaOption("esp32-devkit-v1")).toBe(false);
+  expect(isBetaOption("rpi-pico")).toBe(false);
 });
 
-it("makes both experimental board preferences selectable when deployed", () => {
-  const html = renderToStaticMarkup(createElement(BetaSettings, {
-    userId: "test",
-    settings: { enabled: true, options: ["esp32-devkit-v1", "rpi-pico"] },
-    disabledBoardIds: [],
-  }));
-  expect(html).not.toContain("Unavailable on this deployment.");
-  expect(html).not.toContain('disabled=""');
-  expect(html).toContain("2 of 6 active");
+it.each(["esp32-devkit-v1", "rpi-pico", "resistor"])("uses the registry visibility flag for %s without beta opt-in", id => {
+  expect(isComponentVisible({ id, visible: true }, [])).toBe(true);
+  expect(isComponentVisible({ id, visible: false }, [id])).toBe(false);
+  expect(isComponentVisible({ id }, [])).toBe(true);
+});
+
+it("still honors the unrelated LDR beta preference and global visibility", () => {
+  const device = { id: "ldr-module", visible: true };
+  expect(isComponentVisible(device, [])).toBe(false);
+  expect(isComponentVisible(device, [device.id])).toBe(true);
+  expect(isComponentVisible({ ...device, visible: false }, [device.id])).toBe(false);
 });

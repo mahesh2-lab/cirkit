@@ -1,7 +1,7 @@
 # Optional isolated ESP32 compiler image (also usable by the rootless production runner).
 FROM localhost/cirkit-compiler-job:1
 
-ENV ALLOW_ESP32=true MCU_COMPILER_OFFLINE=true
+ENV MCU_COMPILER_OFFLINE=true
 USER root
 RUN apt-get update && apt-get install -y --no-install-recommends python3 \
     && rm -rf /var/lib/apt/lists/*
@@ -13,7 +13,7 @@ RUN arduino-cli core update-index --additional-urls https://espressif.github.io/
 # Pin dependencies too; install once at image build, never during a user compile.
 RUN arduino-cli lib install --no-deps \
     "Adafruit BusIO@1.17.4" "Adafruit Unified Sensor@1.2.0" \
-    "Adafruit GFX Library@2.0.1" "Adafruit MCP23017 Arduino Library@2.3.2" \
+    "Adafruit GFX Library@2.0.1" "Adafruit SSD1306@2.5.18" "Adafruit MCP23017 Arduino Library@2.3.2" \
     "Adafruit LiquidCrystal@2.0.4" "IRremote@4.7.1" \
     "LiquidCrystal I2C@1.1.2" "LiquidCrystal@1.0.7" \
     "Keypad@3.1.1" "Adafruit NeoPixel@1.16.0" "OneWire@2.3.8" \

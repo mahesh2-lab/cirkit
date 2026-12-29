@@ -3,7 +3,7 @@
   --cb-app: #f4f4f5;
   --cb-surface: #ffffff;
   --cb-sidebar: #fafafa;
-  --cb-blue: #1e5a8a;
+  --cb-accent: var(--brand-accent, #16734c);
   --cb-green: #166534;
   --cb-muted: #52525b;
   --cb-border: #e4e4e7;
@@ -14,7 +14,7 @@
   display: inline-block;
   vertical-align: middle;
   flex-shrink: 0;
-  color: var(--cb-blue, #1e5a8a);
+  color: var(--cb-accent, #16734c);
 }
 
 .cb-loader--sim {

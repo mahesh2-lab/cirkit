@@ -2,47 +2,48 @@ import { afterEach, expect, it, vi } from "vitest";
 import { POST as compile } from "../../app/api/mcu/compile/route";
 import { POST as session } from "../../app/api/mcu/session/route";
 import { POST as legacyCompile } from "../../app/api/arduino/compile/route";
-import { getDisabledMcuBoardIds } from "../mcuAvailability";
 import { firmwareToolchainRegistry } from "../../simulation/microcontrollers/core/FirmwareToolchainRegistry";
 
 const auth = vi.hoisted(() => vi.fn());
 vi.mock("../../utils/auth", () => ({ getCurrentSession: auth }));
 afterEach(() => { vi.restoreAllMocks(); vi.unstubAllEnvs(); });
 
-it("requires an explicit true flag for experimental microcontroller availability", () => {
-  expect(getDisabledMcuBoardIds({})).toEqual(["esp32-devkit-v1", "rpi-pico"]);
-  expect(getDisabledMcuBoardIds({ ENABLE_ESP32: "true", ENABLE_RP2040: "false" })).toEqual(["rpi-pico"]);
-  expect(getDisabledMcuBoardIds({ ENABLE_ESP32: "false", ENABLE_RP2040: "true" })).toEqual(["esp32-devkit-v1"]);
-  expect(getDisabledMcuBoardIds({ ENABLE_ESP32: "true", ENABLE_RP2040: "true" })).toEqual([]);
-});
-
-it("blocks unavailable boards from both compilation routes before resolving the compiler", async () => {
-  auth.mockResolvedValue({ user: { id: "test" } });
+it("forwards ESP32 and Pico compilation to the isolated runner without legacy flags", async () => {
+  auth.mockResolvedValue({ user: { id: "mcu-compile" } });
   vi.stubEnv("ENABLE_ESP32", "false");
   vi.stubEnv("ENABLE_RP2040", "false");
-  const resolve = vi.spyOn(firmwareToolchainRegistry, "resolveForBoard");
+  vi.stubEnv("MCU_COMPILER_RUNNER_URL", "http://localhost:3400");
+  vi.stubEnv("MCU_COMPILER_AUTH_TOKEN", "x".repeat(32));
+  const fetchRunner = vi.spyOn(globalThis, "fetch").mockImplementation(async () =>
+    new Response(JSON.stringify({ error: "Compiler image unavailable" }), { status: 503 })
+  );
   for (const handler of [compile, legacyCompile]) {
     for (const selection of [{ boardId: "esp32-devkit-v1" }, { fqbn: "rp2040:rp2040:rpipico" }]) {
       const response = await handler(new Request("http://localhost/api/mcu/compile", {
         method: "POST",
         body: JSON.stringify({ ...selection, files: [{ name: "sketch.ino", content: "void setup() {} void loop() {}" }] }),
       }));
-      expect(response.status).toBe(403);
-      expect(await response.json()).toHaveProperty("error", expect.stringContaining("unavailable"));
+      expect(response.status).toBe(503);
+      expect(await response.json()).toEqual({ error: "Isolated compiler could not complete the request." });
+      const payload = JSON.parse(String(fetchRunner.mock.lastCall?.[1]?.body));
+      expect(payload.boardId).toBe("boardId" in selection ? selection.boardId : "rpi-pico");
     }
   }
-  expect(resolve).not.toHaveBeenCalled();
+  expect(fetchRunner).toHaveBeenCalledTimes(4);
 });
 
-it("rejects disabled boards at the sandbox gateway", async () => {
-  auth.mockResolvedValue({ user: { id: "test" } });
+it("requires a securely configured sandbox runner for ESP32 and Pico", async () => {
+  auth.mockResolvedValue({ user: { id: "mcu-session" } });
   vi.stubEnv("ENABLE_ESP32", "false");
   vi.stubEnv("ENABLE_RP2040", "false");
+  vi.stubEnv("MCU_SANDBOX_RUNNER_URL", "");
+  vi.stubEnv("MCU_SANDBOX_AUTH_TOKEN", "");
   for (const boardId of ["esp32-devkit-v1", "rpi-pico"]) {
     const response = await session(new Request("http://localhost/api/mcu/session", {
       method: "POST", body: JSON.stringify({ action: "create", boardId }),
     }));
-    expect(response.status).toBe(403);
+    expect(response.status).toBe(501);
+    expect(await response.json()).toHaveProperty("error", expect.stringContaining("securely configured"));
   }
 });
 

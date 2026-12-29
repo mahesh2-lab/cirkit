@@ -63,3 +63,14 @@ it("does not leak internal exception strings from project or device routes", asy
 
   errSpy.mockRestore();
 });
+
+it.each([getCatalog, getDevices])("serves current visibility values without caching or dropping hidden devices", async handler => {
+  dbMocks.listDevicesFromDb.mockResolvedValueOnce([{ id: "esp32-devkit-v1", visible: false }]);
+  const hidden = await handler();
+  expect(hidden.headers.get("Cache-Control")).toBe("no-store");
+  expect((await hidden.json()).devices).toContainEqual({ id: "esp32-devkit-v1", visible: false });
+
+  dbMocks.listDevicesFromDb.mockResolvedValueOnce([{ id: "esp32-devkit-v1", visible: true }]);
+  const shown = await handler();
+  expect((await shown.json()).devices).toContainEqual({ id: "esp32-devkit-v1", visible: true });
+});

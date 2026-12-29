@@ -3,6 +3,7 @@ import Image from "next/image";
 import { interactiveTutorialGuides, seoGuides, tutorialGuides, tutorialHub, type SeoGuide } from "../content/seoGuides";
 import { breadcrumbData, guideIllustration, guideStructuredData, serializeStructuredData, SEO_REVIEW_DATE } from "../lib/seo";
 import styles from "./SeoGuidePage.module.css";
+import { BRAND_ACTIONS } from "../lib/brand";
 
 export function SeoGuidePage({ guide }: { guide: SeoGuide }) {
   const tutorial = tutorialGuides.includes(guide);
@@ -63,7 +64,7 @@ export function SeoGuidePage({ guide }: { guide: SeoGuide }) {
           )}
           <div className={styles.action}>
             <Link className={styles.button} prefetch={interactive ? false : undefined} href={interactive ? guide.path.replace("/electronics-tutorials/", "/learn/") : "/signup"}>
-              {interactive ? "Open interactive lesson" : "Create an account"}
+              {interactive ? "Open interactive lesson" : BRAND_ACTIONS.createAccount}
             </Link>
             <span>{interactive ? "Sign-in required to practice in the workspace." : "Create and save your circuits in the workspace."}</span>
           </div>

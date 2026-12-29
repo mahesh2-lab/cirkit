@@ -13,7 +13,7 @@ export interface SeoGuide {
 export const arduinoGuide: SeoGuide = {
   path: "/arduino-simulator",
   title: "Online Arduino Simulator | Cirkit",
-  description: "Explore Arduino Uno, Nano and Pro Mini circuits in Cirkit. Connect virtual components, write AVR sketches and test your circuit in a browser.",
+  description: "Explore Arduino Uno circuits in Cirkit. Connect virtual components, write AVR sketches and test your circuit in a browser.",
   heading: "Online Arduino simulator",
   references: [
     { title: "Arduino documentation: Blink", url: "https://docs.arduino.cc/built-in-examples/basics/Blink" },
@@ -21,7 +21,7 @@ export const arduinoGuide: SeoGuide = {
   ],
   sections: [
     { heading: "Build a virtual Arduino circuit", paragraphs: [
-      "Cirkit provides a browser workbench for connecting an Arduino board to electronic components. Start with a supported AVR-based Uno, Nano or Pro Mini, add an LED and a series resistor, and connect the circuit to a digital output and ground.",
+      "Cirkit provides a browser workbench for connecting an Arduino board to electronic components. Start with a supported AVR-based Uno, add an LED and a series resistor, and connect the circuit to a digital output and ground.",
       "Use the schematic view to check connections and the component list to review parts and values. You can save the project in your account and return to it as you learn.",
     ] },
     { heading: "Try a blinking LED sketch", paragraphs: [
@@ -29,7 +29,7 @@ export const arduinoGuide: SeoGuide = {
       "Sketch compilation requires the configured compiler service. After compilation, run the simulation and observe the LED. If it does not blink, check the pin number, LED polarity, ground connection and series resistance.",
     ] },
     { heading: "Which boards are supported?", paragraphs: [
-      "The AVR targets are Arduino Uno, Nano and Pro Mini. ESP32 and Raspberry Pi Pico are experimental and are not available in the standard production configuration. Simulation is an educational model; verify timing, peripheral behavior and component ratings on real hardware before relying on a design.",
+      "The AVR target is Arduino Uno. ESP32 and Raspberry Pi Pico require their matching toolchains on the isolated compiler runner. Simulation is an educational model; verify timing, peripheral behavior and component ratings on real hardware before relying on a design.",
     ] },
     { heading: "Test the sketch systematically", paragraphs: [
       "Start with a single LED and one output pin so wiring and firmware errors are easy to separate. If compilation fails, resolve the first compiler diagnostic before changing the circuit. If compilation succeeds but the LED remains off, check the selected board, ground connection and LED polarity. Compare the displayed current with your expected resistor-limited current.",

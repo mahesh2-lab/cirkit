@@ -1,9 +1,11 @@
 import registryData from "../../devices.json";
 import type { DeviceDefinition, DevicesRegistryFile } from "../types/circuit";
 
+export const RETIRED_DEVICE_IDS = ["arduino-nano", "arduino-pro-mini", "arduino-pro-mini-3v3"];
+
 const registry = registryData as unknown as DevicesRegistryFile;
 
-export function catalogDevices(devices: DeviceDefinition[]) {
+export function catalogDevices(devices: DeviceDefinition[]): DeviceDefinition[] {
   // Keep these bundled definitions authoritative so new installations and
   // older database snapshots use the same pin coordinates as their SVGs.
   const shippedIds = new Set([
@@ -19,16 +21,17 @@ export function catalogDevices(devices: DeviceDefinition[]) {
     "light-bulb",
     "positional-micro-servo",
   ]);
-  const shippedDefinitions = registry.devices.filter((device) => shippedIds.has(device.id));
-  // This raw sensor was consolidated into the digital breakout module; hide
-  // stale database copies so it does not reappear in the component catalog.
-  const retiredIds = new Set(["mq2-gas-sensor"]);
-  const mergedDevices = devices.filter(
-    (device) => !shippedIds.has(device.id) && !retiredIds.has(device.id)
-  );
-  for (const device of shippedDefinitions) {
-    const customSvg = devices.find(d => d.id === device.id)?.customSvg;
-    mergedDevices.push(customSvg ? { ...device, customSvg } : device);
+  const merged = new Map(devices.filter(device => !RETIRED_DEVICE_IDS.includes(device.id)).map(device => [device.id, device]));
+  for (const device of registry.devices) {
+    const stored = merged.get(device.id);
+    if (stored && !shippedIds.has(device.id)) continue;
+    // Missing bundled definitions remain usable by saved projects, but only a
+    // database row can enable them in the component picker.
+    merged.set(device.id, {
+      ...device,
+      visible: stored ? stored.visible ?? true : false,
+      ...(stored?.customSvg ? { customSvg: stored.customSvg } : {}),
+    });
   }
-  return mergedDevices;
+  return [...merged.values()];
 }

@@ -1,0 +1,17 @@
+/* Shared Cirkit identity. Keep electrical and simulation state colors separate. */
+:root {
+  --brand-forest: #0b2e22;
+  --brand-forest-mid: #114433;
+  --brand-accent: #16734c;
+  --brand-accent-hover: #125b3d;
+  --brand-accent-active: #0f4932;
+  --brand-accent-rgb: 22, 115, 76;
+  --brand-accent-ring: #57967a;
+  --brand-accent-soft: #edf6f1;
+  --brand-accent-selected: #e2f0e8;
+  --brand-mint: #6ee7b7;
+  --brand-ink: #18181b;
+  --brand-paper: #f6f8f6;
+  --brand-white: #ffffff;
+  --brand-muted: #4b5d53;
+}

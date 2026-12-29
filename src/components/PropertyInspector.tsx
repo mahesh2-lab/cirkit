@@ -14,6 +14,7 @@ import {
   parseValueWithUnit,
 } from "../utils/units";
 import { PanelSkeleton } from "./ui/CircuitLoader";
+import { Esp32SettingsButton } from "./Esp32Settings";
 
 interface NumericPropertyFieldProps {
   part: PlacedPart;
@@ -387,6 +388,7 @@ export const PropertyInspector: React.FC = React.memo(() => {
         </div>
 
         {def.properties.map((schema) => {
+          if (def.id === "esp32-devkit-v1" && schema.id.startsWith("wifi")) return null;
           if (
             def.model === "batteryPack" &&
             schema.id === "switchOn" &&
@@ -473,6 +475,8 @@ export const PropertyInspector: React.FC = React.memo(() => {
 
           return null;
         })}
+
+        {def.id === "esp32-devkit-v1" && <Esp32SettingsButton key={part.id} part={part} disabled={isSimulating} />}
 
         {microcontrollerRegistry.isMicrocontrollerDevice(def.id) && (
           <button

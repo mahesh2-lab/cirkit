@@ -12,8 +12,6 @@ import {
 } from '../utils/breadboard';
 import { formatValueWithUnit } from '../utils/units';
 import { ARDUINO_UNO_BOARD } from './microcontrollers/arduino/boards/ArduinoUno';
-import { ARDUINO_NANO_BOARD } from './microcontrollers/arduino/boards/ArduinoNano';
-import { ARDUINO_PRO_MINI_BOARD, ARDUINO_PRO_MINI_3V3_BOARD } from './microcontrollers/arduino/boards/ArduinoProMini';
 import { RASPBERRY_PI_PICO_BOARD } from './microcontrollers/rp2040/RaspberryPiPico';
 import { ESP32_DEVKIT_V1_BOARD } from './microcontrollers/esp32/ESP32DevKitV1';
 import { createMicrocontrollerMnaModel } from './microcontrollers/core/mcuModel';
@@ -1284,12 +1282,6 @@ const logicBufferModel = createLogicGateModel(['in'], ([a]) => a);
 
 const arduinoUnoModel: DeviceSimulationModel =
   createMicrocontrollerMnaModel(ARDUINO_UNO_BOARD);
-const arduinoNanoModel: DeviceSimulationModel =
-  createMicrocontrollerMnaModel(ARDUINO_NANO_BOARD);
-const arduinoProMiniModel: DeviceSimulationModel =
-  createMicrocontrollerMnaModel(ARDUINO_PRO_MINI_BOARD);
-const arduinoProMini3V3Model: DeviceSimulationModel =
-  createMicrocontrollerMnaModel(ARDUINO_PRO_MINI_3V3_BOARD);
 const rpiPicoModel: DeviceSimulationModel =
   createMicrocontrollerMnaModel(RASPBERRY_PI_PICO_BOARD);
 const esp32DevKitV1Model: DeviceSimulationModel =
@@ -1561,9 +1553,6 @@ export const SIMULATION_MODELS: Record<string, DeviceSimulationModel> = {
   logicXnor: logicXnorModel,
   logicBuffer: logicBufferModel,
   arduinoUno: arduinoUnoModel,
-  arduinoNano: arduinoNanoModel,
-  arduinoProMini: arduinoProMiniModel,
-  arduinoProMini3V3: arduinoProMini3V3Model,
   rpiPico: rpiPicoModel,
   esp32DevKitV1: esp32DevKitV1Model,
   breadboard: breadboardModel,

@@ -39,8 +39,8 @@ export function SmallScreenWarning() {
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <h2 id="small-screen-title">Are you sure your thumbs are ready?</h2>
-        <p id="small-screen-description">Big circuits, tiny screen. Wiring electronics on a phone can feel like soldering with oven mitts.</p>
+        <h2 id="small-screen-title">More room for your circuits</h2>
+        <p id="small-screen-description">A small screen can make placing components, connecting pins, and reading measurements difficult.</p>
         <div className={styles.advice}>
           <Monitor size={20} aria-hidden="true" />
           <span>Cirkit works best on a desktop or laptop.</span>

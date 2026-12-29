@@ -1,11 +1,12 @@
 import type { Metadata, Viewport } from "next";
 import { inter, jetbrainsMono } from "../fonts";
-import { BRAND_NAME, BRAND_TAGLINE } from "../../lib/brand";
+import { BRAND_COLORS, BRAND_NAME, BRAND_TAGLINE } from "../../lib/brand";
 import { siteAssets } from "../../lib/siteAssets";
+import "../../styles/brand.css";
 import "./landing.css";
 import { PUBLIC_SITE_ORIGIN } from "../../lib/seo";
 
-export const viewport: Viewport = { themeColor: "#0B2E22" };
+export const viewport: Viewport = { themeColor: BRAND_COLORS.forest };
 
 export const metadata: Metadata = {
   metadataBase: new URL(PUBLIC_SITE_ORIGIN),

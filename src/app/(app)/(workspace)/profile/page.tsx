@@ -9,7 +9,6 @@ import { PrivacySettings } from "../../../../components/PrivacySettings";
 import { getBetaSettings } from "../../../../lib/betaSettings";
 import { prisma } from "../../../../lib/db";
 import { BRAND_NAME } from "../../../../lib/brand";
-import { getDisabledMcuBoardIds } from "../../../../lib/mcuAvailability";
 
 export const metadata: Metadata = {
   title: `Profile & Settings — ${BRAND_NAME}`,
@@ -55,7 +54,7 @@ export default async function ProfilePage() {
 
         <WorkspaceSettings />
 
-        <BetaSettings userId={user.id} settings={settings} disabledBoardIds={getDisabledMcuBoardIds()} />
+        <BetaSettings userId={user.id} settings={settings} />
 
         <PrivacySettings email={user.email} hasPassword={Boolean(credential)} />
 

@@ -259,6 +259,21 @@ describe('CircuitStore, PlacedPart Schema & Geometry', () => {
     }
   });
 
+  it('blocks simulation with missing definitions but accepts hidden board definitions', () => {
+    const store = useCircuitStore.getState();
+    const board = store.addPart('arduino-uno', 100, 100)!;
+    const definitions = store.devices;
+    store.setDevices(definitions.filter(device => device.id !== board.deviceId));
+    store.toggleSimulation();
+    expect(useCircuitStore.getState().isSimulating).toBe(false);
+    expect(useCircuitStore.getState().toast?.message).toContain('arduino-uno');
+
+    store.setDevices(definitions.map(device => device.id === board.deviceId ? { ...device, visible: false } : device));
+    store.toggleSimulation();
+    expect(useCircuitStore.getState().isSimulating).toBe(true);
+    store.toggleSimulation();
+  });
+
   it('loads devices via loadDevices() and records devicesError on failure', async () => {
     vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
       new Response(JSON.stringify(devicesJson), {

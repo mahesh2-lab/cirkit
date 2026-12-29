@@ -1,0 +1,47 @@
+# Local development stack: PostgreSQL database + isolated compiler runner.
+# Run in the foreground (no -d):
+#   docker compose -f docker-compose.dev.yml up --build
+services:
+  db:
+    image: postgres:18
+    container_name: circuitbench-db
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: circuitbench
+    ports:
+      - "127.0.0.1:5432:5432"
+    volumes:
+      - circuitbench_data:/var/lib/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d circuitbench"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  compiler:
+    build:
+      context: .
+      dockerfile_inline: |
+        FROM docker:cli
+        RUN apk add --no-cache nodejs
+        WORKDIR /app
+        COPY scripts/compiler-runner.mjs scripts/dev-docker-compiler-runner.mjs ./scripts/
+        ENTRYPOINT []
+        CMD ["node", "scripts/dev-docker-compiler-runner.mjs"]
+    container_name: cirkit-compiler-runner
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: development
+      MCU_COMPILER_BIND: "0.0.0.0"
+      MCU_COMPILER_PORT: "3400"
+      MCU_COMPILER_IMAGE: "localhost/cirkit-compiler-job:1"
+      MCU_COMPILER_ESP32_IMAGE: "localhost/cirkit-compiler-job-esp32:1"
+    ports:
+      - "127.0.0.1:3400:3400"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+
+volumes:
+  circuitbench_data:

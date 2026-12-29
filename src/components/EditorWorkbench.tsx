@@ -38,9 +38,8 @@ function detectStageDockZone(
   return "bottom";
 }
 
-export function EditorWorkbench({ betaOptions, disabledBoardIds }: {
+export function EditorWorkbench({ betaOptions }: {
   betaOptions: string[];
-  disabledBoardIds: string[];
 }) {
   const workbenchRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<HTMLDivElement>(null);
@@ -113,14 +112,14 @@ export function EditorWorkbench({ betaOptions, disabledBoardIds }: {
         ref={stageRef}
         className={`cb-editor-stage ${isHorizontalDock ? "is-row" : "is-col"}`}
       >
-        {panelOpen && arduinoBeforeCanvas && <ArduinoCodePanel disabledBoardIds={disabledBoardIds} />}
+        {panelOpen && arduinoBeforeCanvas && <ArduinoCodePanel />}
         <div
           className="cb-canvas-slot"
           style={hideCanvas ? { display: "none" } : undefined}
         >
           <WorkspaceCanvas />
         </div>
-        {panelOpen && !arduinoBeforeCanvas && <ArduinoCodePanel disabledBoardIds={disabledBoardIds} />}
+        {panelOpen && !arduinoBeforeCanvas && <ArduinoCodePanel />}
 
         {activeDragPanel === "arduino" && hoverDockZone && (
           <div

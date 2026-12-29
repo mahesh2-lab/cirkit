@@ -1,5 +1,6 @@
 /** One job per container. Read JSON from stdin, write the compiler result to stdout.
  * This entry point has no database/auth imports and never runs a network service. */
+import fs from "node:fs/promises";
 import "../boards";
 import "../toolchains";
 import {
@@ -7,6 +8,23 @@ import {
   validateFirmwareCompilationRequest,
 } from "./FirmwareToolchainRegistry";
 import { BUNDLED_ARDUINO_LIBRARY_NAMES, ESP32_ARDUINO_LIBRARY_NAMES } from "../arduino/libraries";
+
+async function loadExtraLibraryNames(): Promise<Set<string>> {
+  const dir = process.env.ARDUINO_EXTRA_LIBRARIES_DIR;
+  if (!dir) return new Set();
+  try {
+    const entries = await fs.readdir(dir, { withFileTypes: true });
+    const names = new Set<string>();
+    for (const entry of entries) {
+      if (!entry.isDirectory()) continue;
+      names.add(entry.name.toLowerCase());
+      names.add(entry.name.replace(/[_-]+/g, " ").toLowerCase());
+    }
+    return names;
+  } catch {
+    return new Set();
+  }
+}
 
 async function run() {
   const chunks: Buffer[] = [];
@@ -19,9 +37,7 @@ async function run() {
   const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   const { board, target, files, libraries } =
     validateFirmwareCompilationRequest(raw);
-  const allowed =
-    target.id === "arduino-cli-avr" ||
-    (process.env.ALLOW_ESP32 === "true" && target.id === "arduino-cli-esp32");
+  const allowed = ["arduino-cli-avr", "arduino-cli-rp2040", "arduino-cli-esp32"].includes(target.id);
   if (!allowed)
     throw new Error(
       "Requested toolchain is not enabled in this compiler image.",
@@ -29,11 +45,12 @@ async function run() {
   const allowedLibraries = target.id === "arduino-cli-esp32"
     ? ESP32_ARDUINO_LIBRARY_NAMES
     : BUNDLED_ARDUINO_LIBRARY_NAMES;
-  // No runtime library downloads: only the core and preinstalled libraries may be used.
+  const extraLibraries = await loadExtraLibraryNames();
+  // No runtime library downloads: only the core, preinstalled, and runner-mounted extra libraries may be used.
   if (
     libraries.some((library) => {
       const key = library.toLowerCase();
-      return !allowedLibraries.has(key);
+      return !allowedLibraries.has(key) && !extraLibraries.has(key);
     })
   ) {
     process.stdout.write(

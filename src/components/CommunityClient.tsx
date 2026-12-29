@@ -171,7 +171,7 @@ export function CommunityClient() {
         setError(null);
       } catch (err) {
         if (!signal.aborted) {
-          setError(friendlyError(err, "Could not load Gallery circuits. Try again."));
+          setError(friendlyError(err, "Couldn't load shared circuits. Try again."));
         }
       } finally {
         if (!signal.aborted) {

@@ -5,16 +5,21 @@ description: "A crisp, engineering-grade light-mode design system for Cirkit, pa
 
 ## Overview
 
-Cirkit is a web-based circuit design and simulation platform built for hobbyists, makers, students, and educators. Matching the Cirkit Editor specification (`#f4f4f5` app background, `#ffffff` raised surfaces, `#fafafa` sidebar, `#18181b` primary controls, and `#1e5a8a` blue focus/selection accent), the interface uses a light, low-decoration engineering-tool style that keeps circuit schematics and component artwork legible.
+Cirkit is a web-based circuit design and simulation platform built for hobbyists, makers, students, and educators. Matching the Cirkit Editor specification (`#f4f4f5` app background, `#ffffff` raised surfaces, `#fafafa` sidebar, `#18181b` primary controls, and `#16734c` emerald focus/selection accent), the interface uses a light, low-decoration engineering-tool style that keeps circuit schematics and component artwork legible.
 
 ## Colors
 
-The palette mirrors the shared tokens in `src/styles/ui-primitives.css` from the Cirkit Editor: neutral zinc surfaces (`#f4f4f5`, `#ffffff`, `#fafafa`), crisp `#18181b` primary controls, `#1e5a8a` blue for interactive and selected states, and `#166534` simulation green for positive confirmation and live traces.
+The identity tokens live in `src/styles/brand.css`, and workspace aliases live in `src/styles/ui-primitives.css`: neutral zinc surfaces (`#f4f4f5`, `#ffffff`, `#fafafa`), crisp `#18181b` primary controls, `#16734c` emerald for interactive and selected states, and `#166534` simulation green for positive confirmation and live traces.
 
-- **Primary & Primary Container:** `#18181B` (`--text-primary`) for primary CTAs (`+ New project`, `Resume project`, `Start Simulation`) and the Cirkit brand mark.
-- **Secondary (Interactive Accent):** `#1E5A8A` (`--accent`) with `#E7EEF4` (`--bg-active`) soft surface for focus outlines, active navigation, and selected states.
+- **Brand identity:** PCB Forest `#0B2E22`, Signal Mint `#6EE7B7`, Engineering Green `#16734C`, Graphite `#18181B`, Drafting Paper `#F6F8F6`, and White `#FFFFFF`. Forest and mint form the existing logo; emerald is used for interactive emphasis.
+- **Primary & Primary Container:** `#18181B` (`--text-primary`) for primary workspace CTAs (`+ New project`, `Resume project`, `Start Simulation`). Marketing CTAs may use PCB Forest.
+- **Secondary (Interactive Accent):** `#16734C` (`--accent`) with `#E2F0E8` (`--bg-active`) soft surface for focus outlines, active navigation, and selected states.
 - **Surfaces:** `#F4F4F5` (`--bg-app`) application background, `#FFFFFF` (`--bg-surface`) cards and raised controls, `#FAFAFA` (`--bg-sidebar`) sidebar, `#ECECEF` (`--bg-hover`) hover surface, and `#E4E4E7` (`--border-subtle`) hairline borders.
 - **Status & Semantic:** `#166534` (`--sim-green`) for simulation and auto-save confirmation, `#B42318` (`--danger`) for destructive/stop states, and `#A16207` (`--warning`) for simulation warnings.
+
+## Logo
+
+The approved **Circuit Interlock** mark consists of two angular traces framing a central square of negative space. Use the Signal Mint on Forest tile (`/favicon.svg`) in existing compact application headers. Use `/assets/brand/logo-light.svg` on light backgrounds, `logo-dark.svg` on Forest or Graphite, and the monochrome/white variants when color is unavailable. Give the artwork at least one central-gap width of clear space; do not stretch, rotate, recolor arbitrarily, or add effects. Standalone mark variants and maskable PWA artwork are in `public/assets/brand/`. Source geometry and outlined Inter Bold lettering are in `design-assets/originals/brand/final/`.
 
 ```yaml
 colors:
@@ -32,10 +37,10 @@ colors:
     on-primary: "#FFFFFF"
     primary-container: "#18181B"
     on-primary-container: "#FFFFFF"
-    secondary: "#1E5A8A"
+    secondary: "#16734C"
     on-secondary: "#FFFFFF"
-    secondary-container: "#E7EEF4"
-    on-secondary-container: "#17476E"
+    secondary-container: "#E2F0E8"
+    on-secondary-container: "#125B3D"
     tertiary: "#166534"
     on-tertiary: "#FFFFFF"
     tertiary-container: "#DCFCE7"
@@ -55,7 +60,7 @@ colors:
     surface-container-high: "#E4E4E7"
     surface-container-highest: "#D4D4D8"
     on-surface: "#18181B"
-    surface-variant: "#E7EEF4"
+    surface-variant: "#E2F0E8"
     on-surface-variant: "#52525B"
     outline: "#71717A"
     outline-variant: "#E4E4E7"

@@ -441,8 +441,8 @@ export const WorkspaceCanvas: React.FC = () => {
                 width={dropBounds.maxX - dropBounds.minX}
                 height={dropBounds.maxY - dropBounds.minY}
                 rx={3}
-                fill="rgba(30, 90, 138, 0.1)"
-                stroke="#1e5a8a"
+                fill="rgba(var(--brand-accent-rgb), 0.1)"
+                stroke="var(--brand-accent)"
                 strokeWidth={1.5}
                 strokeDasharray="4 3"
               />
@@ -468,8 +468,8 @@ export const WorkspaceCanvas: React.FC = () => {
               y={Math.min(dragMode.startWorldY, dragMode.currWorldY)}
               width={Math.abs(dragMode.currWorldX - dragMode.startWorldX)}
               height={Math.abs(dragMode.currWorldY - dragMode.startWorldY)}
-              fill="rgba(30, 90, 138, 0.08)"
-              stroke="#1e5a8a"
+              fill="rgba(var(--brand-accent-rgb), 0.08)"
+              stroke="var(--brand-accent)"
               strokeWidth={1.5 / viewport.zoom}
               strokeDasharray="5 3"
             />

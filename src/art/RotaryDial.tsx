@@ -231,7 +231,7 @@ export const RotaryDial: React.FC<RotaryDialProps> = ({
         <circle
           r={radius + 2.2}
           fill="none"
-          stroke={dragging || focused ? '#1e5a8a' : '#6b9ac4'}
+          stroke={dragging || focused ? 'var(--brand-accent, #16734c)' : 'var(--brand-accent-ring, #57967a)'}
           strokeWidth={1.6}
         />
       )}
@@ -426,7 +426,7 @@ export const MultimeterModeDial: React.FC<{
           <circle
             r={12.4}
             fill="none"
-            stroke={dragging || focused ? '#1e5a8a' : '#6b9ac4'}
+            stroke={dragging || focused ? 'var(--brand-accent, #16734c)' : 'var(--brand-accent-ring, #57967a)'}
             strokeWidth={1.5}
           />
         )}

@@ -3,6 +3,7 @@
   "devices": [
     {
       "id": "resistor",
+      "visible": true,
       "name": "Resistor",
       "category": "Basic",
       "refPrefix": "R",
@@ -45,6 +46,7 @@
     },
     {
       "id": "led-rgb",
+      "visible": true,
       "name": "RGB LED",
       "category": "Output",
       "refPrefix": "D",
@@ -117,6 +119,7 @@
     },
     {
       "id": "power-supply",
+      "visible": true,
       "name": "Power supply",
       "category": "Power",
       "refPrefix": "PS",
@@ -165,6 +168,7 @@
     },
     {
       "id": "capacitor",
+      "visible": true,
       "name": "Capacitor",
       "category": "Basic",
       "refPrefix": "C",
@@ -198,6 +202,7 @@
     },
     {
       "id": "diode",
+      "visible": true,
       "name": "Diode",
       "category": "Basic",
       "refPrefix": "D",
@@ -240,6 +245,7 @@
     },
     {
       "id": "led",
+      "visible": true,
       "name": "LED",
       "category": "Output",
       "refPrefix": "D",
@@ -310,6 +316,7 @@
     },
     {
       "id": "potentiometer",
+      "visible": true,
       "name": "Potentiometer",
       "category": "Basic",
       "refPrefix": "RV",
@@ -359,6 +366,7 @@
     },
     {
       "id": "switch",
+      "visible": true,
       "name": "Slide Switch",
       "category": "Input",
       "refPrefix": "SW",
@@ -389,6 +397,7 @@
     },
     {
       "id": "push-button",
+      "visible": true,
       "name": "Push Button",
       "category": "Input",
       "refPrefix": "PB",
@@ -431,6 +440,7 @@
     },
     {
       "id": "tmp36",
+      "visible": true,
       "name": "TMP36 Temperature Sensor",
       "category": "Input",
       "refPrefix": "U",
@@ -471,6 +481,7 @@
     },
     {
       "id": "ldr-module",
+      "visible": true,
       "name": "LDR Light Sensor",
       "category": "Input",
       "refPrefix": "U",
@@ -511,6 +522,7 @@
     },
     {
       "id": "ldr-digital-module",
+      "visible": true,
       "name": "Digital LDR Module",
       "category": "Input",
       "refPrefix": "U",
@@ -567,6 +579,7 @@
     },
     {
       "id": "photoresistor",
+      "visible": true,
       "name": "Photoresistor (LDR)",
       "category": "Input",
       "refPrefix": "LDR",
@@ -601,6 +614,7 @@
     },
     {
       "id": "pir-motion-sensor",
+      "visible": true,
       "name": "PIR Motion Sensor",
       "category": "Input",
       "refPrefix": "U",
@@ -637,6 +651,7 @@
     },
     {
       "id": "ir-obstacle-sensor",
+      "visible": true,
       "name": "IR Obstacle Sensor",
       "category": "Input",
       "refPrefix": "U",
@@ -673,6 +688,7 @@
     },
     {
       "id": "npn-transistor",
+      "visible": true,
       "name": "NPN Transistor",
       "category": "Basic",
       "refPrefix": "Q",
@@ -722,6 +738,7 @@
     },
     {
       "id": "dc-motor",
+      "visible": true,
       "name": "DC Motor",
       "category": "Output",
       "refPrefix": "M",
@@ -765,6 +782,7 @@
     },
     {
       "id": "multimeter",
+      "visible": true,
       "name": "Multimeter",
       "category": "Instruments",
       "refPrefix": "MM",
@@ -809,6 +827,7 @@
     },
     {
       "id": "battery-9v",
+      "visible": true,
       "name": "9V Battery",
       "category": "Power",
       "refPrefix": "BAT",
@@ -853,6 +872,7 @@
     },
     {
       "id": "battery-pack",
+      "visible": true,
       "name": "AA Battery Pack",
       "category": "Power",
       "refPrefix": "BAT",
@@ -939,6 +959,7 @@
     },
     {
       "id": "and-gate",
+      "visible": true,
       "name": "AND Gate",
       "category": "Logic",
       "refPrefix": "U",
@@ -989,6 +1010,7 @@
     },
     {
       "id": "or-gate",
+      "visible": true,
       "name": "OR Gate",
       "category": "Logic",
       "refPrefix": "U",
@@ -1039,6 +1061,7 @@
     },
     {
       "id": "not-gate",
+      "visible": true,
       "name": "NOT Gate (Inverter)",
       "category": "Logic",
       "refPrefix": "U",
@@ -1083,6 +1106,7 @@
     },
     {
       "id": "nand-gate",
+      "visible": true,
       "name": "NAND Gate",
       "category": "Logic",
       "refPrefix": "U",
@@ -1133,6 +1157,7 @@
     },
     {
       "id": "nor-gate",
+      "visible": true,
       "name": "NOR Gate",
       "category": "Logic",
       "refPrefix": "U",
@@ -1183,6 +1208,7 @@
     },
     {
       "id": "xor-gate",
+      "visible": true,
       "name": "XOR Gate",
       "category": "Logic",
       "refPrefix": "U",
@@ -1233,6 +1259,7 @@
     },
     {
       "id": "xnor-gate",
+      "visible": true,
       "name": "XNOR Gate",
       "category": "Logic",
       "refPrefix": "U",
@@ -1283,6 +1310,7 @@
     },
     {
       "id": "buffer-gate",
+      "visible": true,
       "name": "Buffer Gate",
       "category": "Logic",
       "refPrefix": "U",
@@ -1327,6 +1355,7 @@
     },
     {
       "id": "arduino-uno",
+      "visible": true,
       "name": "Arduino Uno R3",
       "category": "Microcontrollers",
       "refPrefix": "U",
@@ -1531,6 +1560,7 @@
     },
     {
       "id": "rpi-pico",
+      "visible": true,
       "name": "Raspberry Pi Pico",
       "category": "Microcontrollers",
       "refPrefix": "U",
@@ -1801,6 +1831,7 @@
     },
     {
       "id": "breadboard",
+      "visible": true,
       "name": "Breadboard",
       "category": "Prototyping",
       "refPrefix": "BB",
@@ -4381,6 +4412,7 @@
     },
     {
       "id": "breadboard-power",
+      "visible": true,
       "name": "Breadboard (Power Supply)",
       "category": "Prototyping",
       "refPrefix": "BB",
@@ -7016,613 +7048,8 @@
       ]
     },
     {
-      "id": "arduino-nano",
-      "name": "Arduino Nano (ATmega328P)",
-      "category": "Microcontrollers",
-      "refPrefix": "U",
-      "model": "arduinoNano",
-      "art": "art/arduino-nano.svg",
-      "pins": [
-        {
-          "id": "d1",
-          "name": "D1 / TX",
-          "x": -35,
-          "y": -70
-        },
-        {
-          "id": "d0",
-          "name": "D0 / RX",
-          "x": -35,
-          "y": -60
-        },
-        {
-          "id": "reset",
-          "name": "RESET",
-          "x": -35,
-          "y": -50
-        },
-        {
-          "id": "gnd1",
-          "name": "GND",
-          "x": -35,
-          "y": -40
-        },
-        {
-          "id": "d2",
-          "name": "D2",
-          "x": -35,
-          "y": -30
-        },
-        {
-          "id": "d3",
-          "name": "D3",
-          "x": -35,
-          "y": -20
-        },
-        {
-          "id": "d4",
-          "name": "D4",
-          "x": -35,
-          "y": -10
-        },
-        {
-          "id": "d5",
-          "name": "D5",
-          "x": -35,
-          "y": 0
-        },
-        {
-          "id": "d6",
-          "name": "D6",
-          "x": -35,
-          "y": 10
-        },
-        {
-          "id": "d7",
-          "name": "D7",
-          "x": -35,
-          "y": 20
-        },
-        {
-          "id": "d8",
-          "name": "D8",
-          "x": -35,
-          "y": 30
-        },
-        {
-          "id": "d9",
-          "name": "D9",
-          "x": -35,
-          "y": 40
-        },
-        {
-          "id": "d10",
-          "name": "D10",
-          "x": -35,
-          "y": 50
-        },
-        {
-          "id": "d11",
-          "name": "D11",
-          "x": -35,
-          "y": 60
-        },
-        {
-          "id": "d12",
-          "name": "D12",
-          "x": -35,
-          "y": 70
-        },
-        {
-          "id": "d13",
-          "name": "D13",
-          "x": 35,
-          "y": -70
-        },
-        {
-          "id": "3v3",
-          "name": "3.3V",
-          "x": 35,
-          "y": -60
-        },
-        {
-          "id": "aref",
-          "name": "AREF",
-          "x": 35,
-          "y": -50
-        },
-        {
-          "id": "a0",
-          "name": "A0",
-          "x": 35,
-          "y": -40
-        },
-        {
-          "id": "a1",
-          "name": "A1",
-          "x": 35,
-          "y": -30
-        },
-        {
-          "id": "a2",
-          "name": "A2",
-          "x": 35,
-          "y": -20
-        },
-        {
-          "id": "a3",
-          "name": "A3",
-          "x": 35,
-          "y": -10
-        },
-        {
-          "id": "a4",
-          "name": "A4",
-          "x": 35,
-          "y": 0
-        },
-        {
-          "id": "a5",
-          "name": "A5",
-          "x": 35,
-          "y": 10
-        },
-        {
-          "id": "a6",
-          "name": "A6 (analog only)",
-          "x": 35,
-          "y": 20
-        },
-        {
-          "id": "a7",
-          "name": "A7 (analog only)",
-          "x": 35,
-          "y": 30
-        },
-        {
-          "id": "5v",
-          "name": "5V",
-          "x": 35,
-          "y": 40
-        },
-        {
-          "id": "reset2",
-          "name": "RESET (second pad)",
-          "x": 35,
-          "y": 50
-        },
-        {
-          "id": "gnd2",
-          "name": "GND",
-          "x": 35,
-          "y": 60
-        },
-        {
-          "id": "vin",
-          "name": "VIN",
-          "x": 35,
-          "y": 70
-        }
-      ],
-      "properties": [
-        {
-          "id": "usbPowered",
-          "label": "USB 5V Power",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "id": "boardVariant",
-          "label": "MCU clock",
-          "type": "select",
-          "default": "default",
-          "options": [
-            {
-              "label": "ATmega328P",
-              "value": "default"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "arduino-pro-mini",
-      "name": "Arduino Pro Mini 5V / 16MHz",
-      "category": "Microcontrollers",
-      "refPrefix": "U",
-      "model": "arduinoProMini",
-      "art": "art/arduino-pro-mini.svg",
-      "pins": [
-        {
-          "id": "vin",
-          "name": "VIN",
-          "x": -35,
-          "y": -55
-        },
-        {
-          "id": "gnd1",
-          "name": "GND",
-          "x": -35,
-          "y": -45
-        },
-        {
-          "id": "reset",
-          "name": "RESET",
-          "x": -35,
-          "y": -35
-        },
-        {
-          "id": "5v",
-          "name": "5V",
-          "x": -35,
-          "y": -25
-        },
-        {
-          "id": "a3",
-          "name": "A3",
-          "x": -35,
-          "y": -15
-        },
-        {
-          "id": "a2",
-          "name": "A2",
-          "x": -35,
-          "y": -5
-        },
-        {
-          "id": "a1",
-          "name": "A1",
-          "x": -35,
-          "y": 5
-        },
-        {
-          "id": "a0",
-          "name": "A0",
-          "x": -35,
-          "y": 15
-        },
-        {
-          "id": "d13",
-          "name": "D13",
-          "x": -35,
-          "y": 25
-        },
-        {
-          "id": "d12",
-          "name": "D12",
-          "x": -35,
-          "y": 35
-        },
-        {
-          "id": "d11",
-          "name": "D11",
-          "x": -35,
-          "y": 45
-        },
-        {
-          "id": "d10",
-          "name": "D10",
-          "x": -35,
-          "y": 55
-        },
-        {
-          "id": "d9",
-          "name": "D9",
-          "x": 35,
-          "y": -55
-        },
-        {
-          "id": "d8",
-          "name": "D8",
-          "x": 35,
-          "y": -45
-        },
-        {
-          "id": "d7",
-          "name": "D7",
-          "x": 35,
-          "y": -35
-        },
-        {
-          "id": "d6",
-          "name": "D6",
-          "x": 35,
-          "y": -25
-        },
-        {
-          "id": "d5",
-          "name": "D5",
-          "x": 35,
-          "y": -15
-        },
-        {
-          "id": "d4",
-          "name": "D4",
-          "x": 35,
-          "y": -5
-        },
-        {
-          "id": "d3",
-          "name": "D3",
-          "x": 35,
-          "y": 5
-        },
-        {
-          "id": "d2",
-          "name": "D2",
-          "x": 35,
-          "y": 15
-        },
-        {
-          "id": "gnd2",
-          "name": "GND",
-          "x": 35,
-          "y": 25
-        },
-        {
-          "id": "reset2",
-          "name": "RESET (second pad)",
-          "x": 35,
-          "y": 35
-        },
-        {
-          "id": "d0",
-          "name": "D0 / RX",
-          "x": 35,
-          "y": 45
-        },
-        {
-          "id": "d1",
-          "name": "D1 / TX",
-          "x": 35,
-          "y": 55
-        },
-        {
-          "id": "a4",
-          "name": "A4 / SDA",
-          "x": -15,
-          "y": 0
-        },
-        {
-          "id": "a5",
-          "name": "A5 / SCL",
-          "x": 15,
-          "y": 0
-        },
-        {
-          "id": "a6",
-          "name": "A6 (analog only)",
-          "x": -15,
-          "y": 10
-        },
-        {
-          "id": "a7",
-          "name": "A7 (analog only)",
-          "x": 15,
-          "y": 10
-        }
-      ],
-      "properties": [
-        {
-          "id": "usbPowered",
-          "label": "Simulation power",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "id": "boardVariant",
-          "label": "MCU clock",
-          "type": "select",
-          "default": "default",
-          "options": [
-            {
-              "label": "ATmega328P",
-              "value": "default"
-            }
-          ]
-        }
-      ]
-    },
-    {
-      "id": "arduino-pro-mini-3v3",
-      "name": "Arduino Pro Mini 3.3V / 8MHz",
-      "category": "Microcontrollers",
-      "refPrefix": "U",
-      "model": "arduinoProMini3V3",
-      "art": "art/arduino-pro-mini.svg",
-      "pins": [
-        {
-          "id": "vin",
-          "name": "VIN",
-          "x": -35,
-          "y": -55
-        },
-        {
-          "id": "gnd1",
-          "name": "GND",
-          "x": -35,
-          "y": -45
-        },
-        {
-          "id": "reset",
-          "name": "RESET",
-          "x": -35,
-          "y": -35
-        },
-        {
-          "id": "3v3",
-          "name": "3.3V",
-          "x": -35,
-          "y": -25
-        },
-        {
-          "id": "a3",
-          "name": "A3",
-          "x": -35,
-          "y": -15
-        },
-        {
-          "id": "a2",
-          "name": "A2",
-          "x": -35,
-          "y": -5
-        },
-        {
-          "id": "a1",
-          "name": "A1",
-          "x": -35,
-          "y": 5
-        },
-        {
-          "id": "a0",
-          "name": "A0",
-          "x": -35,
-          "y": 15
-        },
-        {
-          "id": "d13",
-          "name": "D13",
-          "x": -35,
-          "y": 25
-        },
-        {
-          "id": "d12",
-          "name": "D12",
-          "x": -35,
-          "y": 35
-        },
-        {
-          "id": "d11",
-          "name": "D11",
-          "x": -35,
-          "y": 45
-        },
-        {
-          "id": "d10",
-          "name": "D10",
-          "x": -35,
-          "y": 55
-        },
-        {
-          "id": "d9",
-          "name": "D9",
-          "x": 35,
-          "y": -55
-        },
-        {
-          "id": "d8",
-          "name": "D8",
-          "x": 35,
-          "y": -45
-        },
-        {
-          "id": "d7",
-          "name": "D7",
-          "x": 35,
-          "y": -35
-        },
-        {
-          "id": "d6",
-          "name": "D6",
-          "x": 35,
-          "y": -25
-        },
-        {
-          "id": "d5",
-          "name": "D5",
-          "x": 35,
-          "y": -15
-        },
-        {
-          "id": "d4",
-          "name": "D4",
-          "x": 35,
-          "y": -5
-        },
-        {
-          "id": "d3",
-          "name": "D3",
-          "x": 35,
-          "y": 5
-        },
-        {
-          "id": "d2",
-          "name": "D2",
-          "x": 35,
-          "y": 15
-        },
-        {
-          "id": "gnd2",
-          "name": "GND",
-          "x": 35,
-          "y": 25
-        },
-        {
-          "id": "reset2",
-          "name": "RESET (second pad)",
-          "x": 35,
-          "y": 35
-        },
-        {
-          "id": "d0",
-          "name": "D0 / RX",
-          "x": 35,
-          "y": 45
-        },
-        {
-          "id": "d1",
-          "name": "D1 / TX",
-          "x": 35,
-          "y": 55
-        },
-        {
-          "id": "a4",
-          "name": "A4 / SDA",
-          "x": -15,
-          "y": 0
-        },
-        {
-          "id": "a5",
-          "name": "A5 / SCL",
-          "x": 15,
-          "y": 0
-        },
-        {
-          "id": "a6",
-          "name": "A6 (analog only)",
-          "x": -15,
-          "y": 10
-        },
-        {
-          "id": "a7",
-          "name": "A7 (analog only)",
-          "x": 15,
-          "y": 10
-        }
-      ],
-      "properties": [
-        {
-          "id": "usbPowered",
-          "label": "Simulation power",
-          "type": "boolean",
-          "default": true
-        },
-        {
-          "id": "boardVariant",
-          "label": "MCU clock",
-          "type": "select",
-          "default": "default",
-          "options": [
-            {
-              "label": "ATmega328P",
-              "value": "default"
-            }
-          ]
-        }
-      ]
-    },
-    {
       "id": "keypad-4x4",
+      "visible": true,
       "name": "4x4 Matrix Keypad",
       "category": "Input",
       "refPrefix": "KP",
@@ -7765,6 +7192,7 @@
     },
     {
       "id": "seven-segment-display",
+      "visible": true,
       "name": "7-Segment Display",
       "category": "Output",
       "refPrefix": "7SEG",
@@ -7798,6 +7226,7 @@
     },
     {
       "id": "led-matrix-8x8",
+      "visible": true,
       "name": "8x8 LED Matrix",
       "category": "Output",
       "refPrefix": "MAT",
@@ -7954,6 +7383,7 @@
     },
     {
       "id": "i2c-lcd-16x2",
+      "visible": true,
       "name": "I²C LCD Display 16×2",
       "category": "Output",
       "refPrefix": "LCD",
@@ -8014,6 +7444,7 @@
     },
     {
       "id": "ssd1306-oled-128x64",
+      "visible": true,
       "name": "SSD1306 OLED Display 128×64",
       "category": "Output",
       "refPrefix": "OLED",
@@ -8069,6 +7500,7 @@
       "name": "ESP32 DevKit V1 (38-pin)",
       "category": "Microcontrollers",
       "id": "esp32-devkit-v1",
+      "visible": true,
       "refPrefix": "U",
       "art": "art/esp32-devkit-v1.svg",
       "pins": [
@@ -8152,6 +7584,7 @@
     },
     {
       "id": "ultrasonic-distance-sensor",
+      "visible": true,
       "name": "Ultrasonic Distance Sensor",
       "category": "Digital Sensors",
       "refPrefix": "PING",
@@ -8169,6 +7602,7 @@
     },
     {
       "id": "tilt-sensor",
+      "visible": true,
       "name": "Tilt Sensor",
       "category": "Digital Sensors",
       "refPrefix": "TILT",
@@ -8184,6 +7618,7 @@
     },
     {
       "id": "soil-moisture-sensor",
+      "visible": true,
       "name": "Soil Moisture Sensor",
       "category": "Analog Sensors",
       "refPrefix": "SOIL",
@@ -8200,6 +7635,7 @@
     },
     {
       "id": "gas-sensor-module",
+      "visible": true,
       "name": "Digital Gas Sensor Module",
       "category": "Digital Sensors",
       "refPrefix": "GAS",
@@ -8219,6 +7655,7 @@
     },
     {
       "id": "light-bulb",
+      "visible": true,
       "name": "Light Bulb",
       "category": "Output",
       "refPrefix": "L",
@@ -8235,6 +7672,7 @@
     },
     {
       "id": "positional-micro-servo",
+      "visible": true,
       "name": "Positional Micro Servo",
       "category": "Output",
       "refPrefix": "SERVO",
@@ -8251,6 +7689,7 @@
     },
     {
       "id": "flex-sensor",
+      "visible": true,
       "name": "Flex Sensor",
       "category": "Input",
       "refPrefix": "FS",
@@ -8266,6 +7705,7 @@
     },
     {
       "id": "joystick-module",
+      "visible": true,
       "name": "Analog Joystick Module",
       "category": "Input",
       "refPrefix": "JOY",
@@ -8286,6 +7726,7 @@
     },
     {
       "id": "sound-sensor-module",
+      "visible": true,
       "name": "Sound Sensor Module",
       "category": "Input",
       "refPrefix": "MIC",
@@ -8304,6 +7745,7 @@
     },
     {
       "id": "piezo-buzzer",
+      "visible": true,
       "name": "Passive Buzzer",
       "category": "Output",
       "refPrefix": "BZ",

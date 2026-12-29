@@ -38,7 +38,7 @@ Whether you're a student lighting up your very first LED, a hobbyist sketching o
 - **🧰 50 ready-to-use parts** — Everything from resistors, batteries, switches, and LEDs to sensors, logic gates, a multimeter, and microcontrollers.
 - **👀 Four handy views** — Switch smoothly between the **Circuit Builder**, **Clean Diagram**, **Parts List**, and **Parts Library** without leaving your workspace.
 - **📄 One-click exports** — Download a crisp diagram image (`.SVG`) or a print-ready `.PDF` whenever you want to share or print your circuit.
-- **🤖 Microcontroller simulation** — Experiment with **Arduino Uno** and **Raspberry Pi Pico** (with additional boards like Arduino Nano, Arduino Pro Mini, and ESP32 DevKit V1 also defined in the parts registry and simulation folder).
+- **🤖 Microcontroller simulation** — Experiment with **Arduino Uno** and **Raspberry Pi Pico** (with additional boards like ESP32 DevKit V1 also defined in the parts registry and simulation folder).
 
 ---
 
@@ -153,7 +153,7 @@ Open `http://localhost:3000` in your browser and start wiring!
 - `models.ts` — Device simulation models and component behavior.
 - `simulation.worker.ts` / `simulationRunner.ts` — Runs simulation work smoothly in the background.
 - `diagnostics/` — Checks for issues and generates circuit warnings.
-- `microcontrollers/` — Contains Arduino (Uno, Nano, Pro Mini), Raspberry Pi Pico (RP2040), and ESP32 DevKit V1 support.
+- `microcontrollers/` — Contains Arduino Uno, Raspberry Pi Pico (RP2040), and ESP32 DevKit V1 support.
 
 ### Parts registry (`devices.json` — 50 components total)
 
@@ -170,6 +170,17 @@ Open `http://localhost:3000` in your browser and start wiring!
 | Analog Sensors | 1 |
 | Instruments | 1 |
 
+### Component picker visibility
+
+The database column `devices.visible` controls global component visibility. Set it to `false` to hide a component from the picker and landing-page component catalog, or `true` to show it again. Refresh the page to see the change; no rebuild or server restart is needed. The `visible` field in `devices.json` is only the default for newly seeded devices, never an override of an existing database row. Existing projects retain hidden component definitions. ESP32 and Raspberry Pi Pico no longer require beta opt-in; the LDR beta preference remains separate. Actual compiler availability depends on the isolated runner.
+
+```sql
+UPDATE devices SET visible = FALSE WHERE id = 'esp32-devkit-v1';
+UPDATE devices SET visible = TRUE WHERE id = 'esp32-devkit-v1';
+```
+
+Apply the schema migration with `npm run db:migrate` before deploying this version.
+
 ### Environment variables referenced in the codebase
 
 | Variable | Purpose |
@@ -180,7 +191,6 @@ Open `http://localhost:3000` in your browser and start wiring!
 | `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` | Optional Google sign-in |
 | `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET` | Optional GitHub sign-in |
 | `RESEND_API_KEY` / `RESEND_FROM_EMAIL` | Optional email delivery for verification codes |
-| `ENABLE_RP2040` / `ENABLE_ESP32` | Optional feature flags for RP2040 and ESP32 microcontroller boards (`src/lib/mcuAvailability.ts`) |
 | `ENABLE_SEARCH_INDEXING` | Optional SEO indexing flag |
 | `NEXT_PUBLIC_DICEBEAR_AVATAR_ENDPOINT` | Optional avatar endpoint override |
 

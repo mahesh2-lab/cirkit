@@ -62,15 +62,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 
 USER node
 
-# Only the AVR board core is installed; no ESP32 or RP2040 toolchain.
+# Install pinned AVR and RP2040 toolchains; ESP32 uses its separate compiler image.
 RUN arduino-cli core update-index \
     && arduino-cli core install arduino:avr@1.8.6 \
+    && arduino-cli core update-index --additional-urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json \
+    && arduino-cli core install rp2040:rp2040@6.5.0 --additional-urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json \
     && arduino-cli core list
 
 COPY --from=compiler-bundle --chown=node:node /app/dist/compiler-job.mjs /app/compiler-job.mjs
 ENTRYPOINT ["node", "/app/compiler-job.mjs"]
 
-# Full Linux integration tests only. Pico is not shipped in production.
+# Full Linux integration tests use the same pinned toolchains.
 FROM verification AS firmware-verification
 COPY --from=compiler-job /usr/local/bin/arduino-cli /usr/local/bin/arduino-cli
 COPY --from=compiler-job /opt/arduino /opt/arduino
@@ -79,8 +81,6 @@ ENV ARDUINO_CLI_PATH=/usr/local/bin/arduino-cli \
     ARDUINO_DIRECTORIES_USER=/opt/arduino/user \
     ARDUINO_UPDATER_ENABLE_NOTIFICATION=false \
     ARDUINO_METRICS_ENABLED=false
-RUN arduino-cli core update-index --additional-urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json \
-    && arduino-cli core install rp2040:rp2040@6.5.0 --additional-urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json
 
 # Production application contains no native compiler or MCU toolchains.
 FROM node:24-bookworm-slim AS runner

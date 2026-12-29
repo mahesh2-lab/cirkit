@@ -2,11 +2,12 @@
 
 ## Where we are today
 
-- Mark: `public/favicon.svg` (mint branching nodes on dark green). It can read as a generic "share" icon.
-- PNG icons: `public/assets/brand/icon-{180,192,512}.png`
+- Mark: `public/favicon.svg` (Circuit Interlock, two angular interlocking traces on dark green). Owner selected the redesigned concept; clean SVG geometry was redrawn from the approved image-generation preview.
+- PNG icons: `public/assets/brand/icon-{180,192,512}.png` and `icon-maskable-512.png`.
+- Outlined Inter wordmark and source vector: `design-assets/originals/brand/final/`; generated logo and mark variants in `public/assets/brand/`.
 - Name and tagline: `src/lib/brand.ts`; asset URLs: `src/lib/siteAssets.ts`
-- Colours: tile `#0B2E22`, mint `#6EE7B7`, landing green `#15803d` / `#16a34a`, ink `#0d1b14`, LED amber `#f59e0b` (404 art)
-- App UI accent is blue `#1e5a8a` (`src/styles/ui-primitives.css`), unlike the green mark and landing page
+- Colours: tile `#0B2E22`, mint `#6EE7B7`, brand emerald `#16734c` / decorative bright green `#16a34a`, ink `#0d1b14`, LED amber `#f59e0b` (404 art)
+- App UI accent is emerald `#16734c`, shared with the landing page through `src/styles/brand.css`
 - Fonts: Inter, JetBrains Mono
 - Mark sizes in UI: 20 (landing), 22 (editor, 404), 26 (login), 32 (sidebar)
 - Name risk: "Cirkit Designer" (cirkitdesigner.com) is an existing online circuit design and simulation tool
@@ -24,7 +25,7 @@ Each stage ends with a gate. Do not continue until the owner approves it.
 - CodeMCP: `get_project_context`, `get_memory`, `search_code`
 - Audience: students, hobbyists, makers.
 - Personality: precise, approachable, hands-on.
-- Decide: green or blue as the brand colour.
+- Brand direction approved: PCB Emerald. Circuit Interlock selected for rollout.
 - **Gate:** one-page brief approved.
 
 ### 2. Concepts

@@ -2,6 +2,7 @@
 export const siteAssets = {
   brand: {
     mark: "/favicon.svg",
+    icon192: "/assets/brand/icon-192.png",
     github: "/assets/brand/github.svg",
     google: "/assets/brand/google.svg",
   },

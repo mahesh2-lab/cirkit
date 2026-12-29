@@ -1,10 +1,10 @@
 .page {
-  --nf-bg: #f6f8f6;
+  --nf-bg: var(--brand-paper, #f6f8f6);
   --nf-ink: #0d1b14;
-  --nf-pcb: #0b2e22;
-  --nf-pcb-hover: #114433;
-  --nf-muted: #4b5d53;
-  --nf-accent: #15803d;
+  --nf-pcb: var(--brand-forest, #0b2e22);
+  --nf-pcb-hover: var(--brand-forest-mid, #114433);
+  --nf-muted: var(--brand-muted, #4b5d53);
+  --nf-accent: var(--brand-accent, #16734c);
 
   min-height: 100svh;
   width: 100%;

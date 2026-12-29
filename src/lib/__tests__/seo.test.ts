@@ -59,7 +59,8 @@ describe("SEO launch controls", () => {
       expect(guideStructuredData(guide)).toMatchObject({ url: siteUrl(guide.path), mainEntity: { "@type": "Article", headline: guide.heading } });
     }
     expect(publicPageMetadata(homeSeo).openGraph).toMatchObject({ type: "website" });
-    expect(manifest().icons?.map((icon) => icon.sizes)).toEqual(["192x192", "512x512"]);
+    expect(manifest().icons?.map((icon) => icon.sizes)).toEqual(["192x192", "512x512", "512x512"]);
+    expect(manifest().icons?.find((icon) => icon.purpose === "maskable")?.src).toBe("/assets/brand/icon-maskable-512.png");
   });
 
   it("serializes structured data without allowing script breakout", () => {

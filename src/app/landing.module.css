@@ -1,22 +1,22 @@
 .page {
-  /* Palette — preserved from existing Cirkit landing system */
+  /* Marketing aliases of the shared engineering identity. */
   --color-ink: #0d1b14;
-  --color-paper: #f6f8f6;
-  --color-surface: #ffffff;
+  --color-paper: var(--brand-paper);
+  --color-surface: var(--brand-white);
   --color-fog: #ebf1ec;
-  --color-pcb: #0b2e22;
-  --color-pcb-mid: #114433;
+  --color-pcb: var(--brand-forest);
+  --color-pcb-mid: var(--brand-forest-mid);
   --color-pcb-deep: #072017;
-  --color-accent: #15803d;
+  --color-accent: var(--brand-accent);
   --color-accent-bright: #16a34a;
   --color-accent-mint: #a7f3d0;
-  --color-accent-soft: rgba(21, 128, 61, 0.09);
+  --color-accent-soft: rgba(var(--brand-accent-rgb), 0.09);
   --color-warn: #b45309;
   --color-warn-soft: rgba(180, 83, 9, 0.1);
   --color-danger: #b42318;
   --color-danger-soft: rgba(180, 35, 24, 0.09);
-  --color-stone: #73847b;
-  --color-muted: #4b5d53;
+  --color-stone: #5e6f66;
+  --color-muted: var(--brand-muted);
   --color-graphite: #32423a;
   --hairline: rgba(13, 27, 20, 0.1);
   --hairline-strong: rgba(13, 27, 20, 0.18);
@@ -1745,7 +1745,7 @@
   background-color: var(--color-pcb);
   background-image:
     radial-gradient(rgba(167, 243, 208, 0.14) 1px, transparent 1px),
-    linear-gradient(180deg, #114433 0%, #0b2e22 48%, #061c14 100%);
+    linear-gradient(180deg, var(--brand-forest-mid) 0%, var(--brand-forest) 48%, #061c14 100%);
   background-size: 24px 24px, 100% 100%;
   color: #ecfdf5;
   padding: 0;

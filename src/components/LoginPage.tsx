@@ -86,7 +86,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
       return;
     }
     if (!isValidEmail(trimmed)) {
-      setErrorMsg("Enter a valid email address (e.g. alex@cirkit.io).");
+      setErrorMsg("Enter a valid email address (for example, you@example.com).");
       return;
     }
     setErrorMsg(null);
@@ -112,7 +112,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
       return;
     }
     if (signup && !isValidEmail(trimmedEmail)) {
-      setErrorMsg("Enter a valid email address (e.g. alex@cirkit.io).");
+      setErrorMsg("Enter a valid email address (for example, you@example.com).");
       return;
     }
     if (signup && password.length < 8) {
@@ -198,11 +198,11 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
   };
 
   const heroHeading =
-    step === "verify" ? "Check your inbox!" : step === "signup"
-      ? "Join the bench!"
+    step === "verify" ? "Check your inbox" : step === "signup"
+      ? "Start building with Cirkit"
       : step === "password"
-        ? "Verify your pass"
-        : "Welcome back!";
+        ? "Sign in to Cirkit"
+        : "Your circuits await";
 
   const activeUser = sessionData?.user;
 
@@ -263,7 +263,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
             {step === "email" && (
               <form onSubmit={handleEmailContinue} noValidate>
                 <h2 id="cb-login-card-title" className="cb-login-card-title">
-                  Sign into {BRAND_NAME}
+                  Sign in to {BRAND_NAME}
                 </h2>
 
                 <div className="cb-login-field">
@@ -280,7 +280,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
                       setEmail(e.target.value);
                       if (errorMsg) setErrorMsg(null);
                     }}
-                    placeholder="alex@cirkit.io"
+                    placeholder="you@example.com"
                     className={`cb-login-input ${errorMsg ? "has-error" : ""}`}
                     aria-invalid={Boolean(errorMsg)}
                     aria-describedby={
@@ -328,7 +328,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
                   Enter your password
                 </h2>
                 <p className="cb-login-verify-sub">
-                  Signing into {BRAND_NAME} as <strong>{email.trim()}</strong>.
+                  Signing in to {BRAND_NAME} as <strong>{email.trim()}</strong>.
                 </p>
 
                 <div className="cb-login-field">
@@ -369,7 +369,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
                   loadingLabel="Signing in…"
                   loaderVariant="inverse"
                 >
-                  Sign into {BRAND_NAME}
+                  Sign in to {BRAND_NAME}
                 </LoadingButton>
 
                 <div className="cb-login-card-footer">
@@ -386,7 +386,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
             {step === "signup" && (
               <form onSubmit={(e) => void handleCredentialsSubmit(e)} noValidate>
                 <h2 id="cb-login-card-title" className="cb-login-card-title">
-                  Create your bench account
+                  Create your Cirkit account
                 </h2>
 
                 <div className="cb-login-field">
@@ -426,7 +426,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
                       setEmail(e.target.value);
                       if (errorMsg) setErrorMsg(null);
                     }}
-                    placeholder="alex@cirkit.io"
+                    placeholder="you@example.com"
                     className="cb-login-input"
                   />
                 </div>
@@ -476,7 +476,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
                   disabled={Boolean(socialLoading)}
                   loaderVariant="inverse"
                 >
-                  Sign up
+                  Create account
                 </LoadingButton>
 
                 <div className="cb-login-card-footer">

@@ -114,58 +114,6 @@ function renderTwoColumnBoard(
   };
 }
 
-function renderAtmegaBoardSchematic(
-  device: DeviceDefinition,
-  part: PlacedPart
-): RenderedSchematicSymbol {
-  const devicePins = getDevicePins(device, part);
-  const leftCount = Math.ceil(devicePins.length / 2);
-  const leftPins = devicePins.slice(0, leftCount);
-  const rightPins = devicePins.slice(leftCount);
-  const rows = Math.max(leftPins.length, rightPins.length);
-  const halfW = 52;
-  const halfH = rows * 10 + 12;
-  const pins: Record<string, Point> = {};
-  leftPins.forEach((pin, i) => { pins[pin.id] = { x: -halfW - 10, y: -halfH + 12 + i * 20 }; });
-  rightPins.forEach((pin, i) => { pins[pin.id] = { x: halfW + 10, y: -halfH + 12 + i * 20 }; });
-  const title = device.id === 'arduino-nano'
-    ? 'ARDUINO NANO'
-    : device.id.endsWith('3v3') ? 'PRO MINI 3.3V' : 'PRO MINI 5V';
-
-  return {
-    bounds: { minX: -halfW - 14, minY: -halfH - 8, maxX: halfW + 14, maxY: halfH + 8 },
-    bodyBounds: { minX: -halfW, minY: -halfH, maxX: halfW, maxY: halfH },
-    pins,
-    valueLabel: 'ATmega328P',
-    element: (
-      <g>
-        <rect x={-halfW} y={-halfH} width={halfW * 2} height={halfH * 2}
-          fill="#ffffff" stroke={SYM_RED} strokeWidth={1.6} />
-        <text x={0} y={-halfH + 10} textAnchor="middle" fontSize={7.5} fontWeight={700}
-          fill={SYM_RED} fontFamily="Inter, sans-serif">{title}</text>
-        <text x={0} y={-halfH + 19} textAnchor="middle" fontSize={5.5}
-          fill={LABEL_MUTED} fontFamily="JetBrains Mono, monospace">ATmega328P · {device.id.endsWith('3v3') ? '3.3V / 8MHz' : '5V / 16MHz'}</text>
-        {leftPins.map((pin) => {
-          const point = pins[pin.id];
-          return <g key={pin.id}>
-            <line x1={-halfW} y1={point.y} x2={point.x} y2={point.y} stroke={SYM_RED} strokeWidth={1.2} />
-            <text x={-halfW + 3} y={point.y + 2} textAnchor="start" fontSize={5.1}
-              fill={SYM_RED} fontFamily="JetBrains Mono, monospace">{pin.id.toUpperCase()}</text>
-          </g>;
-        })}
-        {rightPins.map((pin) => {
-          const point = pins[pin.id];
-          return <g key={pin.id}>
-            <line x1={halfW} y1={point.y} x2={point.x} y2={point.y} stroke={SYM_RED} strokeWidth={1.2} />
-            <text x={halfW - 3} y={point.y + 2} textAnchor="end" fontSize={5.1}
-              fill={SYM_RED} fontFamily="JetBrains Mono, monospace">{pin.id.toUpperCase()}</text>
-          </g>;
-        })}
-      </g>
-    ),
-  };
-}
-
 const SYM_RED = '#dc4a4a';
 const LABEL_MUTED = '#475569';
 
@@ -852,10 +800,6 @@ export function getSchematicSymbol(
       ];
       return renderTwoColumnBoard(leftPins, rightPins, 'UNO R3', 'ATmega328P');
     }
-
-    case 'art/arduino-nano.svg':
-    case 'art/arduino-pro-mini.svg':
-      return renderAtmegaBoardSchematic(device, part);
 
     case 'art/rpi-pico.svg': {
       const leftPins = [

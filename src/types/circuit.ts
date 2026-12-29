@@ -33,6 +33,8 @@ export interface DeviceDefinition {
   refPrefix: string;
   model: string;
   art: string;
+  /** False hides the component from the picker, not from saved circuits. */
+  visible?: boolean;
   pins: DevicePin[];
   properties: DeviceProperty[];
   /** Optional custom SVG inner markup for user-created Admin components */

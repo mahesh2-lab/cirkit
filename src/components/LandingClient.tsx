@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { ArrowRight, ArrowUpRight } from "lucide-react";
-import { BRAND_NAME } from "../lib/brand";
+import { BRAND_ACTIONS, BRAND_NAME, BRAND_TAGLINE } from "../lib/brand";
 import { siteAssets } from "../lib/siteAssets";
 import { legalLinks } from "../lib/legal";
 import {
@@ -454,14 +454,14 @@ export function LandingClient({
                 href="/dashboard"
                 className={`${styles.btn} ${styles.btnPrimary} ${styles.btnSm}`}
               >
-                Open Workspace
+                {BRAND_ACTIONS.openWorkspace}
               </Link>
             ) : (
               <Link
                 href="/login"
                 className={`${styles.btn} ${styles.btnPrimary} ${styles.btnSm}`}
               >
-                Sign In
+                Sign in
               </Link>
             )}
           </div>
@@ -480,25 +480,25 @@ export function LandingClient({
             >
               <div className={styles.heroTextCol}>
                 <div className={`${styles.eyebrowBlock} ${styles.heroEyebrowEnter}`}>
-                  <p className={styles.eyebrowLabel}>Design and test electronics</p>
+                  <p className={styles.eyebrowLabel}>Online circuit simulator</p>
                 </div>
 
                 <h1 className={styles.displayHeadline}>
                   <span className={styles.lineMask}>
                     <span className={`${styles.displayLine} ${styles.heroLineOne}`}>
-                      Online Circuit
+                      Build circuits.
                     </span>
                   </span>{" "}
                   <span className={styles.lineMask}>
                     <span className={`${styles.displayLine} ${styles.heroLineTwo}`}>
-                      Simulator
+                      Test them live.
                     </span>
                   </span>
                 </h1>
 
                 <div className={styles.heroBottom}>
                   <p className={styles.heroSummary}>
-                    Design, wire, and simulate circuits in your browser with {deviceCount} electronic components. Explore how circuits behave before working with physical hardware.
+                    Design and simulate electronics in your browser with {deviceCount > 0 ? `${deviceCount} virtual components` : "virtual components"}. Wire circuits, inspect readings and learn how they behave before building with real parts.
                   </p>
                   <div className={styles.ghostActions}>
                     {isLoggedIn ? (
@@ -507,14 +507,14 @@ export function LandingClient({
                           href="/dashboard"
                           className={`${styles.btn} ${styles.btnPrimary}`}
                         >
-                          <span>Open Workspace</span>
+                          <span>{BRAND_ACTIONS.openWorkspace}</span>
                           <ArrowRight size={16} strokeWidth={1.6} aria-hidden="true" />
                         </Link>
                         <Link
                           href="/projects"
                           className={`${styles.btn} ${styles.btnSecondary}`}
                         >
-                          My Projects
+                          My projects
                         </Link>
                       </>
                     ) : (
@@ -523,24 +523,24 @@ export function LandingClient({
                           href="/signup"
                           className={`${styles.btn} ${styles.btnPrimary}`}
                         >
-                          <span>Create Free Account</span>
+                          <span>{BRAND_ACTIONS.createAccount}</span>
                           <ArrowRight size={16} strokeWidth={1.6} aria-hidden="true" />
                         </Link>
-                        <Link
-                          href="/login"
+                        <a
+                          href="#devices"
                           className={`${styles.btn} ${styles.btnSecondary}`}
                         >
-                          Sign In
-                        </Link>
+                          Try the demo
+                        </a>
                       </>
                     )}
                   </div>
                   <p className={styles.captionNote}>
                     {isLoggedIn
                       ? userName
-                        ? `Signed in as ${userName} — your circuits save automatically.`
-                        : "Signed in — your circuits save automatically."
-                      : "Free account — save and revisit your circuits anytime."}
+                        ? `Signed in as ${userName}. Continue from your saved projects.`
+                        : "You're signed in. Continue from your saved projects."
+                      : "No account needed for the demo. Sign up to save your projects."}
                   </p>
                 </div>
               </div>
@@ -599,7 +599,7 @@ export function LandingClient({
                     Real-time browser workspace · Orthogonal routing, live meters, and instant export
                   </span>
                   <a href="#views" className={styles.mediaCaptionLink}>
-                    <span>Explore all 4 views</span>
+                    <span>Explore the workbench</span>
                     <ArrowRight size={14} strokeWidth={1.7} aria-hidden="true" />
                   </a>
                 </div>
@@ -621,10 +621,10 @@ export function LandingClient({
                 <div className={styles.eyebrowBlock}>
                   <p className={styles.eyebrowLabel}>Inside the app</p>
                   <h2 className={styles.sectionHeading}>
-                    Four views for every circuit
+                    See your circuit from every angle
                   </h2>
                   <p className={styles.eyebrowLead}>
-                    Switch seamlessly between building, clean diagrams, parts tables, and the component library.
+                    Build on the canvas, trace connections in the schematic, review your parts list and browse available components.
                   </p>
                 </div>
               </motion.div>
@@ -741,10 +741,10 @@ export function LandingClient({
                 <div className={styles.eyebrowBlock}>
                   <p className={styles.eyebrowLabel}>Interactive example</p>
                   <h2 className={styles.sectionHeading}>
-                    Test the math live
+                    See how a circuit responds
                   </h2>
                   <p className={styles.eyebrowLead}>
-                    Adjust voltage, swap the resistor, or flip the switch to see current, lens brightness, and safety limits respond.
+                    Adjust voltage, change resistance or flip the switch to observe current, LED brightness and model warnings.
                   </p>
                 </div>
               </motion.div>
@@ -767,7 +767,7 @@ export function LandingClient({
                 >
                   <p className={styles.eyebrowLabel}>Built-in helpers</p>
                   <h3 className={styles.columnHeading}>
-                    What it does for you
+                    Tools for understanding your circuit
                   </h3>
                 </motion.div>
                 <ul className={styles.specList}>
@@ -799,7 +799,7 @@ export function LandingClient({
                   transition={{ duration: 0.45, delay: 0.06, ease: EASE_EDITORIAL }}
                 >
                   <p className={styles.eyebrowLabel}>
-                    {deviceCount} ready-to-use parts
+                    {deviceCount > 0 ? `${deviceCount} ready-to-use parts` : "Component library"}
                   </p>
                   <h3 className={styles.columnHeading}>
                     Everything in your toolkit
@@ -991,7 +991,7 @@ export function LandingClient({
                   className={`${styles.btn} ${styles.btnPrimary}`}
                 >
                   <span>
-                    {isLoggedIn ? "Open Workspace" : "Start Building Free"}
+                    {isLoggedIn ? BRAND_ACTIONS.openWorkspace : BRAND_ACTIONS.createAccount}
                   </span>
                   <ArrowRight size={15} strokeWidth={1.75} aria-hidden="true" />
                 </Link>
@@ -1019,8 +1019,7 @@ export function LandingClient({
 
               <div className={styles.footerRight}>
                 <p className={styles.footerFinePrint}>
-                  Build circuits with {deviceCount} everyday parts, test live
-                  voltage and current, and export clean diagrams anytime.
+                  {BRAND_TAGLINE} Design, simulate and revisit your electronics projects in one browser-based workspace.
                 </p>
                 <nav className={styles.legalFooterNav} aria-label="Legal and support">
                   <Link href="/about" className={styles.footerNavLink}>About Cirkit</Link>

@@ -11,7 +11,7 @@ import {
   useScroll,
 } from "motion/react";
 import styles from "../app/landing.module.css";
-import { BRAND_NAME } from "../lib/brand";
+import { BRAND_ACTIONS, BRAND_NAME } from "../lib/brand";
 import { siteAssets } from "../lib/siteAssets";
 
 interface LandingScrollStoryProps {
@@ -191,7 +191,7 @@ export function LandingScrollStory({
       title: "Place your parts",
       description:
         "Double-click or drag parts from the library onto the grid and arrange them cleanly.",
-      ctaLabel: isLoggedIn ? "Open Workspace" : "Start Building",
+      ctaLabel: isLoggedIn ? BRAND_ACTIONS.openWorkspace : BRAND_ACTIONS.createAccount,
       ctaHref: isLoggedIn ? "/dashboard" : "/signup",
       startFrame: 0,
     },
@@ -201,18 +201,18 @@ export function LandingScrollStory({
       title: "Connect the wires",
       description:
         "Click terminal pins to route tidy green wires from power through each part and back.",
-      ctaLabel: "Try Examples",
-      ctaHref: "/templates",
+      ctaLabel: isLoggedIn ? "Browse templates" : BRAND_ACTIONS.createAccount,
+      ctaHref: isLoggedIn ? "/templates" : "/signup",
       startFrame: 2,
     },
     {
       id: "test",
       step: "03",
-      title: "Test live and save diagram",
+      title: "Simulate and inspect",
       description:
         "Start the simulation to watch LEDs light up with live readings, then export a schematic.",
-      ctaLabel: "Explore Lessons",
-      ctaHref: "/learn",
+      ctaLabel: isLoggedIn ? "Explore lessons" : "Read tutorials",
+      ctaHref: isLoggedIn ? "/learn" : "/electronics-tutorials",
       startFrame: 4,
     },
   ];

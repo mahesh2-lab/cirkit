@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { seoGuides, tutorialGuides, tutorialHub, type SeoGuide } from "../content/seoGuides";
-import { BRAND_NAME } from "./brand";
+import { BRAND_DESCRIPTION, BRAND_NAME } from "./brand";
 import { productionSiteOrigin } from "./siteOrigin";
 import { siteAssets } from "./siteAssets";
 
@@ -10,7 +10,7 @@ export const SEO_REVIEW_DATE = "2026-12-21";
 export const homeSeo = {
   path: "/",
   title: "Online Circuit Simulator & Designer | Cirkit",
-  description: "Design, wire and simulate electronic circuits online with Cirkit. Explore Arduino boards, breadboards, virtual components and electronics tutorials.",
+  description: BRAND_DESCRIPTION,
 };
 export const publicSeoPages = [homeSeo, ...seoGuides];
 

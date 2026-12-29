@@ -4,13 +4,15 @@ import React, { useEffect, useMemo, useState } from "react";
 import dynamic from "next/dynamic";
 import { useSketchEditor } from "./useSketchEditor";
 import {
-  AlertTriangle, BookPlus, CheckCircle2, Code2, Download, GripVertical,
+  AlertTriangle, BookPlus, Code2, Download, GripVertical,
   Hammer, OctagonAlert, Terminal, X,
 } from "lucide-react";
 import { parseSketchFilesFromPart, SKETCH_ACTIVE_FILE_PROP } from "../../simulation/microcontrollers/arduino/sketch";
 import { triggerBlobDownload } from "../../utils/dom";
 import { CompilerDiagnostics } from "./CompilerDiagnostics";
 import { LibraryPicker } from "./LibraryPicker";
+import { MissingLibraryRecovery } from "./MissingLibraryRecovery";
+import { detectMissingHeaders } from "../../simulation/microcontrollers/arduino/missingLibraries";
 import { PanelOptions } from "./PanelOptions";
 import { usePanelDrag } from "./usePanelDrag";
 import { SerialMonitor } from "./SerialMonitor";
@@ -28,7 +30,7 @@ const MonacoEditor = dynamic(() => import("@monaco-editor/react"), {
   ),
 });
 
-export const ArduinoCodePanel: React.FC<{ disabledBoardIds: string[] }> = ({ disabledBoardIds }) => {
+export const ArduinoCodePanel: React.FC = () => {
   const activePartId = useArduinoStore((s) => s.activePartId);
   const activeRightTab = useArduinoStore((s) => s.activeRightTab);
 
@@ -99,7 +101,6 @@ export const ArduinoCodePanel: React.FC<{ disabledBoardIds: string[] }> = ({ dis
   const activeBoard = resolvedPart
     ? microcontrollerRegistry.getBoardByDeviceId(resolvedPart.deviceId)
     : undefined;
-  const boardDisabled = activeBoard ? disabledBoardIds.includes(activeBoard.id) : false;
   const compileState = useArduinoStore(s => resolvedPartId ? s.compileByPart[resolvedPartId] : undefined);
   const files = useMemo(
     () => resolvedPart ? parseSketchFilesFromPart(resolvedPart, activeBoard?.id) : [],
@@ -121,6 +122,15 @@ export const ArduinoCodePanel: React.FC<{ disabledBoardIds: string[] }> = ({ dis
   }, [resolvedPartId, activePartId, setActivePartId]);
 
   const [addingLibrary, setAddingLibrary] = useState(false);
+  const [dismissedMissingKey, setDismissedMissingKey] = useState<string | null>(null);
+  const missingHeaders = useMemo(() => {
+    if (!compileState || compileState.lastResult?.ok || compileState.compiling) return [];
+    return detectMissingHeaders(compileState.diagnostics, compileState.lastResult?.stderr ?? "");
+  }, [compileState]);
+  const missingKey = resolvedPartId && missingHeaders.length > 0
+    ? `${resolvedPartId}:${compileState?.lastResult?.durationMs ?? 0}:${missingHeaders.join(",")}`
+    : null;
+  const showMissingDialog = missingKey !== null && dismissedMissingKey !== missingKey && !addingLibrary;
   const { bodyRef, startOuterResize, startInnerSplitResize, handleHeaderDragMouseDown } = usePanelDrag();
   const { handleEditorMount, jumpTo } = useSketchEditor(
     activeFile?.name, compileState?.diagnostics, isSimulating
@@ -216,17 +226,6 @@ export const ArduinoCodePanel: React.FC<{ disabledBoardIds: string[] }> = ({ dis
         ))}
 
         <div className="cb-arduino-compile-badge-wrap">
-          {compileState?.lastResult?.ok && (
-            <span className="cb-arduino-badge ok">
-              <CheckCircle2 size={12} />
-              <span>
-                Compiled
-                {compileState.lastResult.flashBytesUsed !== undefined
-                  ? ` · ${compileState.lastResult.flashBytesUsed} B flash`
-                  : ""}
-              </span>
-            </span>
-          )}
           {errorCount > 0 && (
             <span className="cb-arduino-badge err">
               <OctagonAlert size={12} />
@@ -297,11 +296,15 @@ export const ArduinoCodePanel: React.FC<{ disabledBoardIds: string[] }> = ({ dis
           </button>
           <button
             type="button"
-            className={`cb-arduino-side-tab ${activeRightTab === "diagnostics" ? "active" : ""}`}
+            className={`cb-arduino-side-tab ${activeRightTab === "diagnostics" ? "active" : ""} ${errorCount > 0 ? "has-error" : ""}`}
             aria-pressed={activeRightTab === "diagnostics"}
             onClick={() => setActiveRightTab("diagnostics")}
           >
-            <AlertTriangle size={13} />
+            {errorCount > 0 ? (
+              <OctagonAlert size={13} className="cb-diag-tab-err-icon" />
+            ) : (
+              <AlertTriangle size={13} />
+            )}
             <span>
               Compiler & Diagnostics
               {errorCount > 0 ? ` (${errorCount})` : ""}
@@ -435,10 +438,10 @@ export const ArduinoCodePanel: React.FC<{ disabledBoardIds: string[] }> = ({ dis
             <button
               type="button"
               className="cb-tool-btn cb-slick-tip"
-              disabled={boardDisabled || Boolean(compileState?.compiling)}
+              disabled={Boolean(compileState?.compiling)}
               onClick={() => void compileSketch(resolvedPartId)}
               aria-label="Compile microcontroller firmware"
-              data-tooltip={boardDisabled ? "Unavailable on this deployment" : compileState?.compiling ? "Compiling…" : "Compile sketch"}
+              data-tooltip={compileState?.compiling ? "Compiling…" : "Compile sketch"}
             >
               <Hammer size={13} />
             </button>
@@ -471,6 +474,16 @@ export const ArduinoCodePanel: React.FC<{ disabledBoardIds: string[] }> = ({ dis
           libraries={libraries}
           activeFile={activeFile}
           onClose={() => setAddingLibrary(false)}
+        />
+      )}
+
+      {showMissingDialog && resolvedPartId && (
+        <MissingLibraryRecovery
+          key={missingKey}
+          partId={resolvedPartId}
+          boardId={activeBoard?.id}
+          missingHeaders={missingHeaders}
+          onClose={() => setDismissedMissingKey(missingKey)}
         />
       )}
 

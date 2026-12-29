@@ -24,6 +24,7 @@ export const COMMON_ARDUINO_LIBRARIES: readonly ArduinoLibraryEntry[] = [
   { name: 'OneWire', include: 'OneWire.h', description: 'Communicate with OneWire sensors.' },
   { name: 'DHT sensor library', include: 'DHT.h', description: 'Read DHT11 and DHT22 temperature and humidity sensors.' },
   { name: 'Adafruit GFX Library', include: 'Adafruit_GFX.h', description: 'Graphics primitives for supported displays.' },
+  { name: 'Adafruit SSD1306', include: 'Adafruit_SSD1306.h', description: 'Drive SSD1306 monochrome OLED displays over I2C or SPI.' },
 ];
 
 // ESP32 image inventory (Dockerfile.dev-esp32), plus its built-in Arduino core libraries.
@@ -39,7 +40,7 @@ export const ESP32_ARDUINO_LIBRARY_NAMES = new Set([
   'EEPROM', 'Wire', 'SD', 'SPI', 'WiFi', 'HTTPClient', 'Preferences',
   'Adafruit LiquidCrystal', 'IRremote', 'LiquidCrystal I2C', 'LiquidCrystal',
   'Keypad', 'Adafruit NeoPixel', 'OneWire', 'DHT sensor library', 'Adafruit GFX Library',
-  'Stepper', 'EspSoftwareSerial', 'ESP32Servo',
+  'Adafruit SSD1306', 'Stepper', 'EspSoftwareSerial', 'ESP32Servo',
 ].map((name) => name.toLowerCase()));
 
 export const BUNDLED_ARDUINO_LIBRARY_NAMES = new Set(

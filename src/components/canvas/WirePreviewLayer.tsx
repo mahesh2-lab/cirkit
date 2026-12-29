@@ -133,7 +133,7 @@ export const DrawingWirePreview: React.FC<{
           y1={anchor.y}
           x2={drawingWire.cursorPos.x}
           y2={drawingWire.cursorPos.y}
-          stroke="#1e5a8a"
+          stroke="var(--brand-accent)"
           strokeWidth={1}
           strokeDasharray="3 3"
           opacity={0.35}

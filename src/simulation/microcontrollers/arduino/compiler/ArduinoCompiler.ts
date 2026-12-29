@@ -39,12 +39,7 @@ export interface CompilationRequest {
 }
 
 const ALLOWED_TARGETS_BY_TOOLCHAIN: Readonly<Record<string, ReadonlySet<string>>> = {
-  'arduino-cli-avr': new Set([
-    'arduino:avr:uno',
-    'arduino:avr:nano',
-    'arduino:avr:pro:cpu=16MHzatmega328',
-    'arduino:avr:pro:cpu=8MHzatmega328',
-  ]),
+  'arduino-cli-avr': new Set(['arduino:avr:uno']),
   'arduino-cli-rp2040': new Set(['rp2040:rp2040:rpipico']),
   'arduino-cli-esp32': new Set(['esp32:esp32:esp32']),
 };
@@ -485,6 +480,14 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
       }
       const installedLibDir = process.env.MCU_COMPILER_OFFLINE === 'true' && process.env.ARDUINO_DIRECTORIES_USER
         ? path.join(process.env.ARDUINO_DIRECTORIES_USER, 'libraries') : sandboxLibsDir;
+      const extraLibDir = process.env.ARDUINO_EXTRA_LIBRARIES_DIR;
+      const libFlags: string[] = [
+        '--libraries',
+        await fileExists(installedLibDir) ? installedLibDir : sandboxLibsDir,
+      ];
+      if (extraLibDir && (await fileExists(extraLibDir))) {
+        libFlags.push('--libraries', extraLibDir);
+      }
       const args = [
         '--config-file',
         cliConfigPath,
@@ -496,8 +499,7 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
         '--no-color',
         '--jobs',
         '2',
-        '--libraries',
-        await fileExists(installedLibDir) ? installedLibDir : sandboxLibsDir,
+        ...libFlags,
         '--build-path',
         buildDir,
         '--output-dir',

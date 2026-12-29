@@ -193,22 +193,24 @@ describe("project database ownership", () => {
 
 it("round-trips custom SVG and legacy property arrays through device storage", async () => {
   const devices = validateDevicesRegistry(raw).devices;
-  const custom = { ...devices[0], customSvg: '<rect width="12" height="9"/>' };
+  const custom = { ...devices[0], visible: false, customSvg: '<rect width="12" height="9"/>' };
   const createMany = vi.fn();
   vi.spyOn(prisma, "$transaction").mockImplementationOnce(async fn =>
     fn({ device: { deleteMany: vi.fn(), createMany } } as never));
   await replaceDevicesInDb([custom, devices[1]]);
   const rows = createMany.mock.calls[0][0].data;
+  expect(rows.map((row: { visible: boolean }) => row.visible)).toEqual([false, true]);
   expect(rows[1].properties).toEqual(devices[1].properties);
   vi.spyOn(prisma.device, "findMany").mockResolvedValueOnce(devices as never).mockResolvedValueOnce(rows);
   vi.spyOn(prisma.device, "findUnique").mockResolvedValueOnce(devices.find(d => d.id === "esp32-devkit-v1") as never);
+  vi.spyOn(prisma.device, "updateMany").mockResolvedValue({ count: 0 });
   expect(await listDevicesFromDb()).toEqual([custom, devices[1]]);
   vi.restoreAllMocks();
 });
 
 it("checks endpoints against the device registry", async () => {
   const resistor = validateDevicesRegistry(raw).devices.find(d => d.id === "resistor")!;
-  vi.spyOn(prisma.device, "findMany").mockResolvedValue([resistor] as never);
+  vi.spyOn(prisma.device, "findMany").mockResolvedValue([{ ...resistor, visible: false }] as never);
   const project = {
     version: 1 as const, name: "p", updatedAt: "", notes: [],
     parts: [{ id: "a", deviceId: "resistor", properties: {}, x: 0, y: 0, rotation: 0 }],
@@ -219,4 +221,31 @@ it("checks endpoints against the device registry", async () => {
   project.wires[0].to.pinId = "missing";
   expect(await validProjectPins(project)).toBe(false);
   vi.restoreAllMocks();
+});
+
+it("re-seeds missing supported devices even after the first successful catalog sync", async () => {
+  const devices = validateDevicesRegistry(raw).devices;
+  const ids = ["arduino-uno", "resistor", "led"];
+  const remaining = devices.filter(device => !ids.includes(device.id));
+  const findMany = vi.spyOn(prisma.device, "findMany")
+    .mockResolvedValueOnce(devices as never)
+    .mockResolvedValueOnce(devices as never)
+    .mockResolvedValueOnce(remaining as never)
+    .mockResolvedValueOnce(devices as never);
+  const createMany = vi.spyOn(prisma.device, "createMany").mockResolvedValue({ count: ids.length });
+  vi.spyOn(prisma.device, "findUnique").mockResolvedValue(devices.find(d => d.id === "esp32-devkit-v1") as never);
+  vi.spyOn(prisma.device, "updateMany").mockResolvedValue({ count: 0 });
+  try {
+    await listDevicesFromDb();
+    expect(createMany).not.toHaveBeenCalled();
+    const result = await listDevicesFromDb();
+    expect(findMany).toHaveBeenCalledTimes(4);
+    expect(createMany).toHaveBeenCalledWith({
+      data: expect.arrayContaining(ids.map(id => expect.objectContaining({ id, visible: true }))),
+      skipDuplicates: true,
+    });
+    expect(result.map(device => device.id)).toEqual(expect.arrayContaining(ids));
+  } finally {
+    vi.restoreAllMocks();
+  }
 });

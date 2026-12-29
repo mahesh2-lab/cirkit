@@ -18,7 +18,7 @@ Browser -> authenticated Next.js API -> private authenticated runner
                                (no network, no host mounts, disposable)
 ```
 
-The application container is built from the Dockerfile's `runner` target and does not contain Arduino CLI. The `compiler-job` target contains the AVR toolchain and a bundled stdin/stdout job entry point, not the web server or database configuration.
+The application container is built from the Dockerfile's `runner` target and does not contain Arduino CLI. The `compiler-job` target contains the pinned AVR and RP2040 toolchains and a bundled stdin/stdout job entry point, not the web server or database configuration.
 
 The host runner must execute as a dedicated unprivileged Linux user with rootless Podman and cgroup v2 resource limits functioning. Never mount a Docker or Podman socket into the application, and never run the runner as root.
 
@@ -53,8 +53,6 @@ The host runner must execute as a dedicated unprivileged Linux user with rootles
    ```dotenv
    MCU_COMPILER_RUNNER_URL=http://host.docker.internal:3400
    MCU_COMPILER_AUTH_TOKEN=<same strong token>
-   ENABLE_ESP32=false
-   ENABLE_RP2040=false
    BETTER_AUTH_URL=https://<your-production-domain>
    ```
 
@@ -68,7 +66,7 @@ The host runner must execute as a dedicated unprivileged Linux user with rootles
 
 ## Optional ESP32 compiler
 
-Keep the default AVR-only deployment unless the ESP32 image has passed release verification.
+Keep the default AVR/RP2040 deployment unless the ESP32 image has passed release verification.
 After building the base image under the same dedicated rootless Podman user, build the ESP32
 image using the pinned Arduino ESP32 3.3.12 core and preinstalled libraries:
 
@@ -77,7 +75,7 @@ podman build -f Dockerfile.dev-esp32 -t localhost/cirkit-compiler-job-esp32:1 .
 ```
 
 Set `MCU_COMPILER_ESP32_IMAGE=localhost/cirkit-compiler-job-esp32:1` on the host runner
-and restart it. Set `ENABLE_ESP32=true` in the app only after a successful smoke test.
+and restart it. Verify the isolated compiler with a smoke test before making the board visible.
 The runner chooses the image using the validated toolchain identifier. ESP32 jobs get two CPUs,
 1536 MiB memory, 512 MiB temporary space and a 310-second container deadline.
 Windows Docker development can use the existing `scripts/dev-docker-compiler-runner.mjs` entry

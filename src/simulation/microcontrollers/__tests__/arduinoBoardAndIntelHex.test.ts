@@ -130,15 +130,18 @@ describe('Sketch persistence, validation & compiler diagnostics', () => {
     expect(ok.fqbn).toBe('arduino:avr:uno');
 
     for (const fqbn of [
-      'arduino:avr:nano',
-      'arduino:avr:pro:cpu=16MHzatmega328',
-      'arduino:avr:pro:cpu=8MHzatmega328',
       'esp32:esp32:esp32',
     ]) {
       expect(validateCompilationRequest({
         fqbn,
         files: [{ name: 'sketch.ino', content: 'void setup(){} void loop(){}' }],
       }).fqbn).toBe(fqbn);
+    }
+
+    for (const fqbn of ['arduino:avr:nano', 'arduino:avr:pro:cpu=16MHzatmega328', 'arduino:avr:pro:cpu=8MHzatmega328']) {
+      expect(() => validateCompilationRequest({
+        fqbn, files: [{ name: 'sketch.ino', content: 'void setup(){} void loop(){}' }],
+      })).toThrow(/Unsupported board FQBN/i);
     }
 
     expect(() =>

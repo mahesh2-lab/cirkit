@@ -838,7 +838,7 @@ textarea {
 }
 
 .cb-sidebar-resizer:hover {
-  background: rgba(30, 90, 138, 0.22);
+  background: rgba(var(--brand-accent-rgb), 0.22);
 }
 
 .cb-sidebar-toggle {
@@ -1517,7 +1517,7 @@ dialog.cb-arduino-library-backdrop::backdrop {
 }
 
 .cb-note-card[data-selected="true"] {
-  outline: 1.5px solid rgba(30, 90, 138, 0.72);
+  outline: 1.5px solid rgba(var(--brand-accent-rgb), 0.72);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -2374,9 +2374,9 @@ dialog.cb-arduino-library-backdrop::backdrop {
   --login-muted: #52525b;
   --login-border: #e4e4e7;
   --login-input-border: #d4d4d8;
-  --login-primary: #1e5a8a;
-  --login-primary-hover: #17476e;
-  --login-primary-active: #12395a;
+  --login-primary: var(--brand-accent);
+  --login-primary-hover: var(--brand-accent-hover);
+  --login-primary-active: var(--brand-accent-active);
   --login-serif: var(--font-sans);
 
   position: relative;
@@ -2644,7 +2644,7 @@ dialog.cb-arduino-library-backdrop::backdrop {
 
 .cb-login-input:focus {
   border-color: var(--login-primary);
-  box-shadow: 0 0 0 3px rgba(30, 90, 138, 0.14);
+  box-shadow: 0 0 0 3px rgba(var(--brand-accent-rgb), 0.14);
 }
 
 .cb-login-input.has-error {
@@ -2881,7 +2881,7 @@ dialog.cb-arduino-library-backdrop::backdrop {
   --home-muted: #52525b;
   --home-line: #e4e4e7;
   --home-green: #18181b;
-  --home-copper: #1e5a8a;
+  --home-copper: var(--brand-accent);
 
   width: 100%;
   height: 100dvh;
@@ -8273,8 +8273,8 @@ dialog.cb-arduino-library-backdrop::backdrop {
   width: 140px;
   height: 112px;
   background:
-    linear-gradient(90deg, transparent 48%, rgba(30, 90, 138, 0.07) 49%, rgba(30, 90, 138, 0.07) 51%, transparent 52%) 0 0 / 24px 24px,
-    linear-gradient(transparent 48%, rgba(30, 90, 138, 0.07) 49%, rgba(30, 90, 138, 0.07) 51%, transparent 52%) 0 0 / 24px 24px;
+    linear-gradient(90deg, transparent 48%, rgba(var(--brand-accent-rgb), 0.07) 49%, rgba(var(--brand-accent-rgb), 0.07) 51%, transparent 52%) 0 0 / 24px 24px,
+    linear-gradient(transparent 48%, rgba(var(--brand-accent-rgb), 0.07) 49%, rgba(var(--brand-accent-rgb), 0.07) 51%, transparent 52%) 0 0 / 24px 24px;
   mask-image: linear-gradient(135deg, transparent 8%, #000 100%);
   content: "";
   pointer-events: none;
@@ -9533,15 +9533,6 @@ dialog.cb-arduino-library-backdrop::backdrop {
 }
 
 /* VS Code-style Restructurable Workbench & Arduino Panel */
-.cb-unavailable-board-notice {
-  padding: 8px 16px;
-  border-bottom: 1px solid #e4c46d;
-  background: #fff8e6;
-  color: #6b4400;
-  font-size: 13px;
-  flex-shrink: 0;
-}
-
 .cb-workbench-root {
   flex: 1;
   display: flex;
@@ -9578,7 +9569,7 @@ dialog.cb-arduino-library-backdrop::backdrop {
   position: absolute;
   z-index: 80;
   pointer-events: none;
-  background: rgba(30, 90, 138, 0.16);
+  background: rgba(var(--brand-accent-rgb), 0.16);
   border: 2px dashed var(--accent);
   display: flex;
   align-items: center;
@@ -9713,7 +9704,7 @@ dialog.cb-arduino-library-backdrop::backdrop {
 }
 
 .cb-arduino-resizer:hover {
-  background: rgba(30, 90, 138, 0.22);
+  background: rgba(var(--brand-accent-rgb), 0.22);
 }
 
 .cb-arduino-header {
@@ -10469,15 +10460,24 @@ dialog.cb-arduino-library-backdrop::backdrop {
   font-size: 11px;
 }
 
-.cb-arduino-library-custom button {
-  min-width: 60px;
+.cb-arduino-library-custom > div > button[type="submit"],
+.cb-arduino-library-submit {
+  min-width: 68px;
+  height: 32px;
+  padding: 0 12px;
   border: 0;
   border-radius: 5px;
   background: var(--accent);
   color: #fff;
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
+}
+
+.cb-arduino-library-custom > div > button[type="submit"]:disabled,
+.cb-arduino-library-submit:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
 }
 
 @media (max-width: 560px) {
@@ -10569,6 +10569,10 @@ dialog.cb-arduino-library-backdrop::backdrop {
   border-bottom-color: var(--accent);
   background: var(--bg-surface);
   font-weight: 600;
+}
+
+.cb-diag-tab-err-icon {
+  color: var(--danger);
 }
 
 .cb-arduino-side-hide-btn {
@@ -10687,6 +10691,49 @@ dialog.cb-arduino-library-backdrop::backdrop {
   color: var(--danger);
 }
 
+.cb-arduino-library-mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11.5px;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cb-arduino-library-mode-toggle:hover {
+  text-decoration: underline;
+}
+
+.cb-diag-missing-ok {
+  color: var(--sim-green);
+  font-size: 11.5px;
+}
+
+.cb-arduino-library-mode-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.cb-arduino-library-mode-row > label {
+  color: var(--text-secondary);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+@keyframes cb-spin {
+  to { transform: rotate(360deg); }
+}
+
+.cb-spin {
+  animation: cb-spin 0.9s linear infinite;
+}
+
 .cb-diag-list {
   display: flex;
   flex-direction: column;
@@ -10744,12 +10791,52 @@ dialog.cb-arduino-library-backdrop::backdrop {
   white-space: pre-wrap;
 }
 
+.cb-diag-board-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  padding: 8px 10px;
+  background: var(--bg-sidebar);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  font-size: 11.5px;
+}
+
+.cb-diag-kv {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cb-diag-k {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.cb-diag-v {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.cb-diag-v.mono {
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+
+.cb-diag-empty {
+  margin: 0;
+  padding: 8px 2px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
 .cb-diag-telemetry {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
-  padding: 8px;
-  background: #f8fafc;
+  padding: 8px 10px;
+  background: var(--bg-sidebar);
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-sm);
   font-family: var(--font-mono);
@@ -11472,4 +11559,43 @@ dialog.cb-arduino-library-backdrop::backdrop {
     opacity: 1;
     transform: translate(-50%, 0);
   }
+}
+.cb-esp32-settings-button {
+  width: 100%;
+  justify-content: center;
+}
+.cb-esp32-settings-dialog {
+  max-width: 420px;
+}
+.cb-esp32-settings-form,
+.cb-esp32-network-option {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.cb-esp32-settings-form .cb-prop-label,
+.cb-esp32-settings-form .cb-prop-check {
+  font-size: 13px;
+}
+.cb-esp32-settings-form .cb-prop-input {
+  height: 36px;
+  font-size: 13px;
+}
+.cb-esp32-settings-form .cb-prop-help {
+  font-size: 11px;
+}
+.cb-esp32-network-option {
+  border-top: 1px solid var(--border-subtle);
+  padding-top: 14px;
+  gap: 7px;
+}
+.cb-esp32-network-option .cb-prop-field {
+  margin-top: 5px;
+}
+.cb-esp32-settings-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
 }

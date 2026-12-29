@@ -1,5 +1,7 @@
 # Cirkit launch gates — 21 December 2026
 
+The 28 December branding rollout and current local verification are recorded in [brand-rollout.md](brand-rollout.md). The original gates below remain in force; a successful brand build alone does not clear production launch.
+
 Do not treat this checklist as a legal opinion or an authorization to publish. No production database, DNS, firewall or deployment was modified during the local audit.
 
 | Phase | Local implementation | Release gate |
@@ -32,7 +34,7 @@ Licensing defaults to all rights reserved. Publishing requires explicit rights c
 
 ## SEO and monitoring
 
-Set `BETTER_AUTH_URL` to the final HTTPS origin. Search indexing is opted out by default; add `ENABLE_SEARCH_INDEXING=true` to the application runtime environment only after legal and launch approval. The sitemap includes the landing page and six public educational guides; signed-in and draft pages remain noindex. Verify the resulting robots.txt, sitemap.xml and page metadata from the deployed domain. Do not rely on robots.txt for access control.
+Set `BETTER_AUTH_URL` to the final HTTPS origin. Search indexing is opted out by default; add `ENABLE_SEARCH_INDEXING=true` to the application runtime environment only after legal and launch approval. The sitemap includes the landing page and 14 public product/tutorial pages; signed-in and draft pages remain noindex. Verify the resulting robots.txt, sitemap.xml and page metadata from the deployed domain. Do not rely on robots.txt for access control.
 
 The container checks `/api/health` against the database. Restrict this route at the reverse proxy to trusted monitoring clients and rate-limit it; the local container check does not need public access. Docker marks unhealthy containers but does not automatically restart them for healthcheck failure. Configure an external monitor/alert and check both the web and isolated compiler service. Protect monitoring credentials and sanitize logs. Log rotation is enabled, not centralized alert delivery.
 

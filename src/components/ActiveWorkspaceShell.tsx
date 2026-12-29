@@ -39,8 +39,7 @@ import {
 export const ActiveWorkspaceShell: React.FC<{
   children: React.ReactNode;
   viewMode?: ViewMode;
-  disabledBoardIds: string[];
-}> = ({ children, viewMode: viewModeProp, disabledBoardIds }) => {
+}> = ({ children, viewMode: viewModeProp }) => {
   const pathname = usePathname();
   const viewMode = viewModeProp ?? resolveWorkspaceRoute(pathname).viewMode ?? "circuit";
   const searchParams = useSearchParams();
@@ -61,9 +60,6 @@ export const ActiveWorkspaceShell: React.FC<{
   const viewTransition = useCircuitStore((s) => s.viewTransition);
   const toast = useCircuitStore((s) => s.toast);
   const clearToast = useCircuitStore((s) => s.clearToast);
-  const hasDisabledBoard = useCircuitStore((s) =>
-    s.parts.some((part) => disabledBoardIds.includes(part.deviceId))
-  );
 
   useEffect(() => {
     if (!toast) return;
@@ -157,11 +153,6 @@ export const ActiveWorkspaceShell: React.FC<{
         if (state.simulationPending || state.simulationResult !== null) {
           state.setSimulationResult(null);
         }
-        return;
-      }
-
-      if (state.parts.some((part) => disabledBoardIds.includes(part.deviceId))) {
-        useCircuitStore.setState({ isSimulating: false });
         return;
       }
 
@@ -303,7 +294,7 @@ export const ActiveWorkspaceShell: React.FC<{
       cancelPendingSimulation();
       disposeScheduler();
     };
-  }, [disabledBoardIds]);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -640,13 +631,7 @@ export const ActiveWorkspaceShell: React.FC<{
 
   return (
     <div className="cb-app">
-      {pathname === "/editor" && <Toolbar simulationBlocked={hasDisabledBoard} />}
-      {hasDisabledBoard && !projectLoading && (
-        <div role="status" className="cb-unavailable-board-notice">
-          This project contains an unavailable ESP32 or Raspberry Pi Pico board.
-          You can edit and save it, but simulation requires removing the unavailable board or enabling its toolchain.
-        </div>
-      )}
+      {pathname === "/editor" && <Toolbar />}
       {simulationError && <ErrorNotice title="Simulation stopped" message={simulationError} onDismiss={() => setSimulationError(null)} />}
       {devicesError && <ErrorNotice title="Component library unavailable" message="The component library could not be loaded. Retry before placing new parts." onRetry={() => void loadDevices()} retrying={devicesLoading} />}
       <main className="cb-main">
