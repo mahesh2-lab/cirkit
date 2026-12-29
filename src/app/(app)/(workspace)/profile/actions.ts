@@ -38,6 +38,7 @@ export async function saveBetaSettings(accountId: string, input: BetaPreferences
     return { error: "Couldn’t update beta settings. Please try again." };
   }
   revalidatePath("/profile");
+  revalidatePath("/settings");
   revalidatePath("/editor");
   return { error: null };
 }
@@ -65,6 +66,7 @@ export async function updateProfileName(accountId: string, rawName: string) {
     return { error: "Couldn’t update your name. Please try again.", name: null };
   }
   revalidatePath("/profile");
+  revalidatePath("/settings");
   return { error: null, name };
 }
 
@@ -107,5 +109,6 @@ export async function updateUsername(accountId: string, rawUsername: string) {
     return { error: "Couldn’t update your username. Please try again.", username: null };
   }
   revalidatePath("/profile");
+  revalidatePath("/settings");
   return { error: null, username: nextUsername };
 }

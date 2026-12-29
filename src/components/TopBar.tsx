@@ -185,7 +185,7 @@ export const TopBar: React.FC = () => {
           )}
         </button>
         <Link
-          href="/dashboard"
+          href="/console"
           className="cb-avatar"
           title={
             user

@@ -7,10 +7,13 @@ import { usePathname } from "next/navigation";
 import { BRAND_NAME } from "../lib/brand";
 import { siteAssets } from "../lib/siteAssets";
 import {
+  ChevronRight,
+  LifeBuoy,
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
-  Settings2,
+  Settings,
+  UserCircle,
   X,
 } from "lucide-react";
 import {
@@ -54,10 +57,13 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
   const showSidebar = !editorWorkspace;
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [headerActionsTarget, setHeaderActionsTarget] =
     useState<HTMLDivElement | null>(null);
   const sidebarRef = useRef<HTMLElement>(null);
   const mobileTriggerRef = useRef<HTMLButtonElement>(null);
+  const accountMenuRef = useRef<HTMLElement>(null);
+  const accountTriggerRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
     setSentryUser(accountUser?.id ?? null);
@@ -117,11 +123,42 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
   }, [mobileOpen]);
 
   useEffect(() => {
-    const closeOnHistoryNavigation = () => setMobileOpen(false);
+    const closeOnHistoryNavigation = () => {
+      setMobileOpen(false);
+      setAccountMenuOpen(false);
+    };
     window.addEventListener("popstate", closeOnHistoryNavigation);
     return () =>
       window.removeEventListener("popstate", closeOnHistoryNavigation);
   }, []);
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        accountMenuRef.current &&
+        !accountMenuRef.current.contains(event.target as Node)
+      ) {
+        setAccountMenuOpen(false);
+      }
+    };
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") {
+        event.preventDefault();
+        setAccountMenuOpen(false);
+        accountTriggerRef.current?.focus();
+      }
+    };
+
+    document.addEventListener("pointerdown", handlePointerDown);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", handlePointerDown);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   const closeMobileNavigation = () => {
     setMobileOpen(false);
@@ -157,7 +194,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
       <a className="cb-skip-workspace" href="#workspace-content">Skip to content</a>
       <header
         className={`cb-topbar cb-app-header${
-          route.path === "/dashboard" ? " has-dashboard-actions" : ""
+          route.path === "/console" ? " has-dashboard-actions" : ""
         }`}
       >
         {!editorWorkspace && (
@@ -176,7 +213,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
         {route.header === "editor" ? (
           <>
             <Link
-              href="/dashboard"
+              href="/console"
               className="cb-editor-brand"
               aria-label={`${BRAND_NAME} home`}
             >
@@ -191,7 +228,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
         ) : (
           <>
             <span className="cb-app-header-title">{route.title}</span>
-            {route.path === "/dashboard" && (
+            {route.path === "/console" && (
               <div
                 ref={setHeaderActionsTarget}
                 className="cb-app-header-actions"
@@ -221,7 +258,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
         >
           <div className="cb-app-sidebar-head">
             <Link
-              href="/dashboard"
+              href="/console"
               className="cb-app-brand"
               aria-label={`${BRAND_NAME} home`}
               title={collapsed ? BRAND_NAME : undefined}
@@ -257,39 +294,117 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
             {navigationConfig.primary.map(renderLink)}
           </nav>
 
-          <nav className="cb-app-account-nav" aria-label="Account">
-            <div className="cb-app-account-card">
-              <Link
-                href="/profile"
-                className={`cb-app-account-link${pathname === "/profile" ? " active" : ""}`}
-                aria-label="Profile & settings"
-                aria-current={pathname === "/profile" ? "page" : undefined}
-                title={collapsed ? `${accountName} — Profile & settings` : undefined}
-                onClick={() => setMobileOpen(false)}
-              >
-                <span className="cb-app-account-avatar" aria-hidden="true">
-                  <UserAvatar image={accountUser?.image} initials={accountInitials} />
-                  <span className="cb-app-account-status" />
-                </span>
-                <span className="cb-app-account-meta cb-app-nav-label">
-                  <span className="cb-app-account-name">{accountName}</span>
-                  <span className="cb-app-account-subtitle">{accountSubtitle}</span>
-                </span>
-                <Settings2
-                  size={15}
-                  strokeWidth={1.8}
-                  className="cb-app-account-chevron cb-app-nav-label"
-                  aria-hidden="true"
-                />
-              </Link>
-              <div className="cb-app-account-divider" aria-hidden="true" />
+          <nav
+            ref={accountMenuRef}
+            className="cb-app-account-nav"
+            aria-label="Account"
+          >
+            {accountMenuOpen && (
               <div
-                className="cb-app-signout-wrap"
-                title={collapsed ? "Sign out" : undefined}
+                id="cb-app-account-menu"
+                className="cb-app-account-menu"
+                role="menu"
+                aria-label="Account menu"
               >
-                <SignOutButton />
+                <Link
+                  href="/profile"
+                  role="menuitem"
+                  className="cb-app-account-menu-header"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    setMobileOpen(false);
+                  }}
+                >
+                  <span className="cb-app-account-avatar" aria-hidden="true">
+                    <UserAvatar image={accountUser?.image} initials={accountInitials} />
+                  </span>
+                  <span className="cb-app-account-meta">
+                    <span className="cb-app-account-name">{accountName}</span>
+                    <span className="cb-app-account-subtitle">{accountSubtitle}</span>
+                  </span>
+                  <ChevronRight
+                    size={16}
+                    strokeWidth={1.8}
+                    className="cb-app-account-menu-chevron"
+                    aria-hidden="true"
+                  />
+                </Link>
+
+                <div className="cb-app-account-divider" role="separator" />
+
+                <Link
+                  href="/profile"
+                  role="menuitem"
+                  className={`cb-app-account-menu-item${pathname === "/profile" ? " active" : ""}`}
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    setMobileOpen(false);
+                  }}
+                >
+                  <UserCircle size={17} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Profile</span>
+                </Link>
+
+                <Link
+                  href="/settings"
+                  role="menuitem"
+                  className={`cb-app-account-menu-item${pathname === "/settings" ? " active" : ""}`}
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    setMobileOpen(false);
+                  }}
+                >
+                  <Settings size={17} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Settings</span>
+                </Link>
+
+                <div className="cb-app-account-divider" role="separator" />
+
+                <Link
+                  href="/learn"
+                  role="menuitem"
+                  className="cb-app-account-menu-item"
+                  onClick={() => {
+                    setAccountMenuOpen(false);
+                    setMobileOpen(false);
+                  }}
+                >
+                  <LifeBuoy size={17} strokeWidth={1.8} aria-hidden="true" />
+                  <span>Help</span>
+                  <ChevronRight
+                    size={15}
+                    strokeWidth={1.8}
+                    className="cb-app-account-menu-chevron"
+                    aria-hidden="true"
+                  />
+                </Link>
+
+                <div className="cb-app-account-signout">
+                  <SignOutButton />
+                </div>
               </div>
-            </div>
+            )}
+
+            <button
+              ref={accountTriggerRef}
+              type="button"
+              className={`cb-app-account-trigger${accountMenuOpen ? " is-open" : ""}`}
+              aria-haspopup="menu"
+              aria-expanded={accountMenuOpen}
+              aria-controls="cb-app-account-menu"
+              aria-label={`${accountName} — open account menu`}
+              title={collapsed ? accountName : undefined}
+              onClick={() => setAccountMenuOpen((open) => !open)}
+            >
+              <span className="cb-app-account-avatar" aria-hidden="true">
+                <UserAvatar image={accountUser?.image} initials={accountInitials} />
+                <span className="cb-app-account-status" />
+              </span>
+              <span className="cb-app-account-meta cb-app-nav-label">
+                <span className="cb-app-account-name">{accountName}</span>
+                <span className="cb-app-account-subtitle">{accountSubtitle}</span>
+              </span>
+            </button>
           </nav>
         </aside>
       )}

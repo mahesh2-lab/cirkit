@@ -11,6 +11,6 @@ export const metadata: Metadata = {
 
 export default async function SignupRoutePage({ searchParams }: { searchParams: Promise<{ error?: string }> }) {
   const session = await getCurrentSession();
-  if (session) redirect("/dashboard");
+  if (session) redirect("/console");
   return <LoginPage initialStep="signup" socialEnabled={socialAuthEnabled} oauthError={Boolean((await searchParams).error)} />;
 }

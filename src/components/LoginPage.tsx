@@ -70,7 +70,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
     setErrorMsg(null);
     try {
       clearCirkitBrowserData();
-      const { error } = await authClient.signIn.social({ provider, callbackURL: "/dashboard", errorCallbackURL: step === "signup" ? "/signup" : "/login", additionalData: { acceptedTermsVersion: LEGAL_VERSION } });
+      const { error } = await authClient.signIn.social({ provider, callbackURL: "/console", errorCallbackURL: step === "signup" ? "/signup" : "/login", additionalData: { acceptedTermsVersion: LEGAL_VERSION } });
       if (error) throw new RequestError("Could not connect to the provider. Try again.");
     } catch (error) {
       setErrorMsg(friendlyError(error, "Could not connect to the provider. Try again."));
@@ -164,7 +164,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
       }
       clearCirkitBrowserData();
       await refetchSession();
-      router.push("/dashboard");
+      router.push("/console");
       router.refresh();
     } catch (err) {
       setErrorMsg(
@@ -240,7 +240,7 @@ export const LoginPage: React.FC<{ initialStep?: AuthStep; socialEnabled: Record
                 </span>
               </div>
               <div className="cb-login-session-actions">
-                <Link href="/dashboard" className="cb-login-session-open">
+                <Link href="/console" className="cb-login-session-open">
                   Open dashboard
                 </Link>
                 <LoadingButton

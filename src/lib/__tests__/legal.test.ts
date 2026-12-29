@@ -228,7 +228,7 @@ describe("legal registration", () => {
         }));
         const begin = (accept: boolean) => auth.handler(new Request("http://localhost:3000/api/auth/sign-in/social", {
           method: "POST", headers: { "Content-Type": "application/json", Origin: "http://localhost:3000" },
-          body: JSON.stringify({ provider: provider.id, callbackURL: "/dashboard", errorCallbackURL: "/login", disableRedirect: true, ...(accept ? { additionalData: { acceptedTermsVersion: LEGAL_VERSION } } : {}) }),
+          body: JSON.stringify({ provider: provider.id, callbackURL: "/console", errorCallbackURL: "/login", disableRedirect: true, ...(accept ? { additionalData: { acceptedTermsVersion: LEGAL_VERSION } } : {}) }),
         }));
         const callback = async () => {
           const start = await begin(true);
@@ -245,7 +245,7 @@ describe("legal registration", () => {
         expect(memory.user.find((user) => user.email === `${provider.id}@example.invalid`)).toBeUndefined();
         verified = true;
         const accepted = await callback();
-        expect(accepted.headers.get("location")).toContain("/dashboard");
+        expect(accepted.headers.get("location")).toContain("/console");
         const socialUser = memory.user.find((user) => user.email === `${provider.id}@example.invalid`);
         expect(socialUser?.emailVerified).toBe(true);
         expect(socialUser?.termsVersion).toBe(LEGAL_VERSION);
@@ -254,7 +254,7 @@ describe("legal registration", () => {
         socialUser!.name = "My Custom Name";
         image += "?v=2";
         const returning = await callback();
-        expect(returning.headers.get("location")).toContain("/dashboard");
+        expect(returning.headers.get("location")).toContain("/console");
         const refreshed = memory.user.find((user) => user.email === `${provider.id}@example.invalid`);
         expect(refreshed?.image).toBe(image);
         expect(refreshed?.name).toBe("My Custom Name");

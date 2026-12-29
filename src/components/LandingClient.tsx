@@ -451,7 +451,7 @@ export function LandingClient({
           <div className={styles.navRight}>
             {isLoggedIn ? (
               <Link
-                href="/dashboard"
+                href="/console"
                 className={`${styles.btn} ${styles.btnPrimary} ${styles.btnSm}`}
               >
                 {BRAND_ACTIONS.openWorkspace}
@@ -504,7 +504,7 @@ export function LandingClient({
                     {isLoggedIn ? (
                       <>
                         <Link
-                          href="/dashboard"
+                          href="/console"
                           className={`${styles.btn} ${styles.btnPrimary}`}
                         >
                           <span>{BRAND_ACTIONS.openWorkspace}</span>
@@ -987,7 +987,7 @@ export function LandingClient({
             <div className={styles.footerCardInner}>
               <div className={styles.footerLeft}>
                 <Link
-                  href={isLoggedIn ? "/dashboard" : "/signup"}
+                  href={isLoggedIn ? "/console" : "/signup"}
                   className={`${styles.btn} ${styles.btnPrimary}`}
                 >
                   <span>

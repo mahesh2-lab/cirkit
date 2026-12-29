@@ -29,7 +29,7 @@ interface WorkspaceRoute {
 
 export const navigationConfig = {
   primary: [
-    { href: "/dashboard", label: "Home", icon: Home },
+    { href: "/console", label: "Home", icon: Home },
     { href: "/projects", label: "My Projects", icon: FolderOpen },
     { href: "/gallery", label: "Gallery", icon: Globe2, matchNested: true },
     { href: "/learn", label: "Learn", icon: BookOpen, matchNested: true },
@@ -43,12 +43,13 @@ export const navigationConfig = {
     { href: "/components", label: "Component List", icon: Layers, viewMode: "components" },
   ] satisfies Array<AppNavigationItem & { viewMode: ViewMode }>,
   routes: [
-    { path: "/dashboard", title: "Home", shell: "app", header: "standard" },
+    { path: "/console", title: "Home", shell: "app", header: "standard" },
     { path: "/projects", title: "My Projects", shell: "app", header: "standard" },
     { path: "/gallery", title: "Gallery", shell: "app", header: "standard", matchNested: true },
     { path: "/community", title: "Gallery", shell: "app", header: "standard", matchNested: true },
     { path: "/learn", title: "Learn", shell: "app", header: "standard", matchNested: true },
-    { path: "/profile", title: "Profile & settings", shell: "app", header: "standard" },
+    { path: "/profile", title: "Profile", shell: "app", header: "standard" },
+    { path: "/settings", title: "Settings", shell: "app", header: "standard" },
     { path: "/templates", title: "Templates", shell: "app", header: "standard" },
     { path: "/editor", title: "Circuit editor", shell: "workspace", header: "editor", viewMode: "circuit" },
     { path: "/schematic", title: "Schematic", shell: "workspace", header: "editor", viewMode: "schematic" },

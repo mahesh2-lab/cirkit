@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { proxy } from "../../proxy";
 
 describe("anonymous workspace redirects", () => {
-  it.each(["/dashboard", "/learn/lesson", "/gallery/project", "/community/project"])("returns a noindex HTTP redirect for %s", (path) => {
+  it.each(["/console", "/learn/lesson", "/gallery/project", "/community/project"])("returns a noindex HTTP redirect for %s", (path) => {
     const response = proxy(new NextRequest(`https://cirkit.heymahesh.in${path}?utm_source=test`));
     expect(response.status).toBe(307);
     expect(response.headers.get("location")).toBe("https://cirkit.heymahesh.in/login");
@@ -12,7 +12,7 @@ describe("anonymous workspace redirects", () => {
   });
 
   it.each(["better-auth.session_token", "__Secure-better-auth.session_token"])("leaves session verification to the workspace layout for %s", (cookie) => {
-    const response = proxy(new NextRequest("https://cirkit.heymahesh.in/dashboard", {
+    const response = proxy(new NextRequest("https://cirkit.heymahesh.in/console", {
       headers: { cookie: `${cookie}=unverified-test-value` },
     }));
     expect(response.headers.get("x-middleware-next")).toBe("1");

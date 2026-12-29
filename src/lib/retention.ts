@@ -208,6 +208,16 @@ export async function recordUserActivity(
         AND (EXTRACT(EPOCH FROM (EXCLUDED."last_seen_at" - "user_retention"."last_seen_at")) < 300)
       );
     `;
+
+    if (!isVisit) {
+      await prisma.$executeRaw`
+        INSERT INTO "user_daily_activity" ("user_id", "date", "count", "updated_at")
+        VALUES (${userId}, (${at}::timestamptz AT TIME ZONE 'UTC')::date, 1, ${at})
+        ON CONFLICT ("user_id", "date") DO UPDATE SET
+          "count" = "user_daily_activity"."count" + 1,
+          "updated_at" = EXCLUDED."updated_at";
+      `;
+    }
   } catch (err) {
     console.warn("Failed to record user retention activity:", err);
   }

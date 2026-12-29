@@ -25,6 +25,7 @@ model User {
   betaSettings    BetaSettings?
   consentRecords  ConsentRecord[]
   retention       UserRetention?
+  dailyActivity   UserDailyActivity[]
 
   @@map("user")
 }
@@ -177,4 +178,16 @@ model UserRetention {
   @@index([lastSeenAt(sort: Desc)], map: "idx_user_retention_last_seen")
   @@index([activeDaysCount(sort: Desc)], map: "idx_user_retention_active_days")
   @@map("user_retention")
+}
+
+model UserDailyActivity {
+  userId    String   @map("user_id")
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade, onUpdate: NoAction)
+  date      DateTime @db.Date
+  count     Int      @default(0)
+  updatedAt DateTime @default(now()) @map("updated_at") @db.Timestamptz(6)
+
+  @@id([userId, date])
+  @@index([date], map: "idx_user_daily_activity_date")
+  @@map("user_daily_activity")
 }

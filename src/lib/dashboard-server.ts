@@ -35,7 +35,7 @@ export async function loadDashboardInitialData(
   if (parsed.page > 0 && !preview.projects.length && !preview.unavailable.length) {
     const params = buildDashboardSearchParams({ ...parsed, page: 0 });
     if (rawSearchParams.view === "list") params.set("view", "list");
-    const path = mode === "home" ? "/dashboard" : "/projects";
+    const path = mode === "home" ? "/console" : "/projects";
     redirect(params.size ? path + "?" + params : path);
   }
 

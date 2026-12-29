@@ -118,7 +118,7 @@ for (const path of ["/login", "/signup"]) {
   const html = htmlOnly(await res.text());
   check(res.status === 200 && (attr(meta(html, "robots") ?? "", "content") ?? "").includes("noindex"), `${path}: authentication page must stay noindex`);
 }
-for (const path of ["/dashboard", "/projects", "/editor", "/schematic", "/components", "/profile", "/templates", "/learn", "/gallery", "/community"]) {
+for (const path of ["/console", "/projects", "/editor", "/schematic", "/components", "/profile", "/templates", "/learn", "/gallery", "/community"]) {
   const res = await request(new URL(path, base));
   const location = res.headers.get("location");
   check([301, 302, 307, 308].includes(res.status) && location && new URL(location, base).pathname === "/login", `${path}: anonymous request must redirect to sign-in`);

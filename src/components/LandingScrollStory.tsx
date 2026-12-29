@@ -192,7 +192,7 @@ export function LandingScrollStory({
       description:
         "Double-click or drag parts from the library onto the grid and arrange them cleanly.",
       ctaLabel: isLoggedIn ? BRAND_ACTIONS.openWorkspace : BRAND_ACTIONS.createAccount,
-      ctaHref: isLoggedIn ? "/dashboard" : "/signup",
+      ctaHref: isLoggedIn ? "/console" : "/signup",
       startFrame: 0,
     },
     {
