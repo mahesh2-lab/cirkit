@@ -11,7 +11,9 @@
 !eslint.config.mjs
 !devices.json
 !prisma/
-!prisma/**
+!prisma/schema.prisma
+!prisma/migrations/
+!prisma/migrations/**
 !src/
 !src/**
 !public/

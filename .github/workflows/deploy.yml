@@ -35,7 +35,10 @@ jobs:
           context: .
           target: verification
           push: false
-          cache-from: type=gha
+          cache-from: |
+            type=gha,scope=verification
+            type=gha
+          cache-to: type=gha,scope=verification,mode=min
       - uses: docker/build-push-action@v6
         with:
           context: .
@@ -62,7 +65,7 @@ jobs:
       - name: Calculate compiler release from build inputs
         id: release
         env:
-          RELEASE: ${{ hashFiles('Dockerfile', '.dockerignore', 'package.json', 'package-lock.json', 'prisma/**', 'devices.json', 'src/simulation/microcontrollers/**', 'src/types/**', 'scripts/build-compiler-job.mjs', 'scripts/compiler-runner.mjs', 'scripts/verify-compiler-runner.mjs', 'scripts/deploy-compiler.sh', 'docs/cirkit-compiler.service') }}
+          RELEASE: ${{ hashFiles('Dockerfile', '.dockerignore', 'package.json', 'package-lock.json', 'devices.json', 'src/simulation/microcontrollers/**', '!src/simulation/microcontrollers/**/__tests__/**', 'src/types/**', 'scripts/build-compiler-job.mjs', 'scripts/compiler-runner.mjs', 'scripts/verify-compiler-runner.mjs', 'scripts/deploy-compiler.sh', 'docs/cirkit-compiler.service') }}
         run: |
           set -euo pipefail
           [[ "$RELEASE" =~ ^[a-f0-9]{64}$ ]] || exit 1
@@ -161,8 +164,9 @@ jobs:
           NODE_ENV: test
         run: |
           set -euo pipefail
-          npm ci
+          PRISMA_SKIP_POSTINSTALL_GENERATE=true npm ci --prefer-offline --no-audit --no-fund
           npm run db:generate
+          node --test scripts/check-compiler-cache.mjs
           npx vitest run --no-file-parallelism \
             --exclude src/simulation/microcontrollers/__tests__/arduinoCompiler.test.ts \
             --exclude src/simulation/microcontrollers/__tests__/avrBoardFirmwareFeatures.test.ts \

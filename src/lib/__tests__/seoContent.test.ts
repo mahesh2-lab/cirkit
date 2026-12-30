@@ -8,6 +8,7 @@ import { interactiveTutorialGuides, seoGuides, tutorialGuides, tutorialHub } fro
 import { legalLinks } from "../legal";
 import { guideStructuredData, siteUrl } from "../seo";
 
+vi.mock("../db", () => ({ prisma: { device: { findMany: async () => [] } } }));
 vi.mock("../../utils/auth", () => ({ getCurrentSession: async () => null }));
 
 describe("server-rendered search content", () => {

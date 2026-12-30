@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-FROM node:24-bookworm-slim AS dependencies
+FROM node:24-bookworm-slim AS base
 WORKDIR /app
 
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl \
@@ -7,15 +7,26 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 
 ENV NEXT_TELEMETRY_DISABLED=1
 
+FROM base AS packages
 COPY package.json package-lock.json ./
-COPY prisma ./prisma
-RUN npm ci && npm run db:generate
+RUN --mount=type=cache,target=/root/.npm \
+    PRISMA_SKIP_POSTINSTALL_GENERATE=true npm ci --prefer-offline --no-audit --no-fund
+
+FROM packages AS dependencies
+COPY prisma/schema.prisma ./prisma/schema.prisma
+RUN npm run db:generate
+
+# Keep migrations available without shipping test, lint and build tools.
+FROM packages AS runtime-deps
+RUN --mount=type=cache,target=/root/.npm \
+    npm prune --omit=dev --ignore-scripts --no-audit --no-fund \
+    && test -x node_modules/.bin/prisma
 
 FROM dependencies AS builder
 COPY next.config.mjs postcss.config.mjs tsconfig.json devices.json ./
 COPY src ./src
 COPY public ./public
-RUN npm run build
+RUN --mount=type=cache,target=/app/.next/cache npm run build
 
 # Disposable Linux audit image; never used for the production web container.
 FROM dependencies AS verification
@@ -24,7 +35,7 @@ COPY src ./src
 COPY public ./public
 RUN npx next typegen && npm run typecheck && npx eslint src
 
-FROM dependencies AS compiler-bundle
+FROM packages AS compiler-bundle
 COPY devices.json ./
 COPY src ./src
 COPY scripts/build-compiler-job.mjs ./scripts/build-compiler-job.mjs
@@ -63,14 +74,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 USER node
 
 # Both supported board cores are installed in one offline job image.
-RUN arduino-cli core update-index \
+RUN --mount=type=cache,target=/opt/arduino/data/staging,uid=1000,gid=1000 \
+    arduino-cli core update-index \
     && arduino-cli core install arduino:avr@1.8.6 \
     && arduino-cli core list
 
-RUN arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json \
+RUN --mount=type=cache,target=/opt/arduino/data/staging,uid=1000,gid=1000 \
+    arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json \
     && arduino-cli core install esp32:esp32@3.3.12 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json \
     && arduino-cli core list
-RUN arduino-cli lib install --no-deps \
+RUN --mount=type=cache,target=/opt/arduino/data/staging,uid=1000,gid=1000 \
+    arduino-cli lib install --no-deps \
     "Adafruit BusIO@1.17.4" "Adafruit Unified Sensor@1.2.0" \
     "Adafruit GFX Library@2.0.1" "Adafruit SSD1306@2.5.18" "Adafruit MCP23017 Arduino Library@2.3.2" \
     "Adafruit LiquidCrystal@2.0.4" "IRremote@4.7.1" \
@@ -112,13 +126,16 @@ ENV ARDUINO_CLI_PATH=/usr/local/bin/arduino-cli \
     ARDUINO_METRICS_ENABLED=false
 
 # Production application contains no native compiler or MCU toolchains.
-FROM node:24-bookworm-slim AS runner
-WORKDIR /app
-ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates openssl \
-    && rm -rf /var/lib/apt/lists/*
-COPY --from=builder --chown=node:node /app /app
+FROM base AS runner
+ENV NODE_ENV=production
+COPY --from=runtime-deps /app/node_modules ./node_modules
+COPY --from=dependencies /app/node_modules/.prisma ./node_modules/.prisma
+COPY package.json next.config.mjs devices.json ./
+COPY prisma ./prisma
+COPY public ./public
+COPY --from=builder --chown=node:node /app/.next ./.next
 COPY --chown=node:node scripts/moderate-community.mjs ./scripts/moderate-community.mjs
 USER node
+RUN node -e "require('@prisma/client'); require('next')" && ./node_modules/.bin/prisma --version
 EXPOSE 3000
 CMD ["node", "node_modules/next/dist/bin/next", "start", "--hostname", "0.0.0.0", "--port", "3000"]
