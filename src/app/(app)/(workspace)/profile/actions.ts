@@ -40,6 +40,8 @@ export async function saveBetaSettings(accountId: string, input: BetaPreferences
   revalidatePath("/profile");
   revalidatePath("/settings");
   revalidatePath("/editor");
+  revalidatePath("/editor-3d");
+  revalidatePath("/", "layout");
   return { error: null };
 }
 

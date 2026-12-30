@@ -52,17 +52,21 @@ The host runner must execute as a dedicated unprivileged Linux user with rootles
 
    ```dotenv
    MCU_COMPILER_RUNNER_URL=http://host.docker.internal:3400
+   MCU_COMPILER_ALLOW_PRIVATE_HTTP=true
    MCU_COMPILER_AUTH_TOKEN=<same strong token>
    BETTER_AUTH_URL=https://<your-production-domain>
    ```
 
-   Use the correct production URL for your server. The token authenticates the private HTTP hop; do not send it across an untrusted network. The Docker Compose file maps the host-gateway hostname on Linux.
+   See [compiler environment example](compiler.env.example). `MCU_COMPILER_ALLOW_PRIVATE_HTTP` defaults to `false`. In production, setting it to `true` permits HTTP only for the exact Docker host-gateway hostname `host.docker.internal` on port `3400`, in addition to the existing loopback allowance. External compiler URLs still require HTTPS. The token authenticates the private HTTP hop but does not encrypt it; do not send it across an untrusted network. The Docker Compose file maps the host-gateway hostname on Linux. Keep the runner bound to the private gateway with firewall access limited to the application network.
 
 6. Deploy the application:
 
    ```sh
-   docker compose -f docker-compose.prod.yml up -d --build
+   docker compose -f docker-compose.prod.yml pull cirkit
+   docker compose -f docker-compose.prod.yml up -d cirkit
    ```
+
+   Use the GHCR `IMAGE_TAG` matching the release (the GitHub Actions deployment sets it to the commit SHA). The Compose file and application image must both include the validator change. Changing this application-side URL policy alone does not require rebuilding or restarting the Podman compiler.
 
 ## Optional ESP32 compiler
 

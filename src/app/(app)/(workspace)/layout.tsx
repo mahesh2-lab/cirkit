@@ -1,13 +1,17 @@
-import { redirect } from "next/navigation";
 import { AppShell } from "../../../components/AppShell";
 import { SmallScreenWarning } from "../../../components/SmallScreenWarning";
-import { getCurrentSession } from "../../../utils/auth";
+import { getBetaSettings } from "../../../lib/betaSettings";
 
 export default async function WorkspaceLayout({
   children,
 }: Readonly<{ children: React.ReactNode }>) {
-  const session = await getCurrentSession();
-  if (!session) redirect("/login");
+  const { settings } = await getBetaSettings();
+  const betaOptions = settings?.enabled ? settings.options : [];
 
-  return <><AppShell>{children}</AppShell><SmallScreenWarning /></>;
+  return (
+    <>
+      <AppShell betaOptions={betaOptions}>{children}</AppShell>
+      <SmallScreenWarning />
+    </>
+  );
 }

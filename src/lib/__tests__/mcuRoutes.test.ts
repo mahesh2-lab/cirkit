@@ -15,6 +15,7 @@ it("never forwards runtime library operations in production", async () => {
   auth.mockResolvedValue({ user: { id: "production-library-test" } });
   vi.stubEnv("NODE_ENV", "production");
   vi.stubEnv("ALLOW_LIBRARY_INSTALL", "true");
+  vi.stubEnv("MCU_COMPILER_ALLOW_PRIVATE_HTTP", "true");
   const fetchRunner = vi.spyOn(globalThis, "fetch");
   for (const body of [{ name: "Custom library" }, { url: "https://example.invalid/library.zip" }]) {
     expect((await installLibrary(new Request("http://localhost/api/mcu/libraries/install", {
@@ -49,6 +50,29 @@ it("forwards ESP32 and Pico compilation to the isolated runner without legacy fl
     }
   }
   expect(fetchRunner).toHaveBeenCalledTimes(4);
+});
+
+it.each(["false", "true"])("applies the private HTTP opt-in (%s) to both production compile routes", async (optIn) => {
+  auth.mockResolvedValue({ user: { id: `production-compiler-${optIn}` } });
+  vi.stubEnv("NODE_ENV", "production");
+  vi.stubEnv("MCU_COMPILER_RUNNER_URL", "http://host.docker.internal:3400");
+  vi.stubEnv("MCU_COMPILER_ALLOW_PRIVATE_HTTP", optIn);
+  vi.stubEnv("MCU_COMPILER_AUTH_TOKEN", "x".repeat(32));
+  const fetchRunner = vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(null, { status: 503 }));
+  for (const handler of [compile, legacyCompile]) {
+    const response = await handler(new Request("https://cirkit.test/api/mcu/compile", {
+      method: "POST",
+      body: JSON.stringify({ boardId: "arduino-uno", files: [{ name: "sketch.ino", content: "void setup() {} void loop() {}" }] }),
+    }));
+    expect(response.status).toBe(503);
+    expect(await response.json()).toEqual({ error: optIn === "true" ? "Isolated compiler could not complete the request." : "Compiler runner URL is invalid." });
+  }
+  expect(fetchRunner).toHaveBeenCalledTimes(optIn === "true" ? 2 : 0);
+  if (optIn === "true") {
+    expect(fetchRunner).toHaveBeenCalledWith("http://host.docker.internal:3400/v1/compile", expect.objectContaining({
+      redirect: "error", headers: { "Content-Type": "application/json", Authorization: `Bearer ${"x".repeat(32)}` },
+    }));
+  }
 });
 
 it("requires a securely configured sandbox runner for ESP32 and Pico", async () => {

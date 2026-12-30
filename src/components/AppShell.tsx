@@ -42,8 +42,9 @@ const TopBar = React.lazy(() =>
   import("./TopBar").then(module => ({ default: module.TopBar })),
 );
 
-export const AppShell: React.FC<{ children: React.ReactNode }> = ({
+export const AppShell: React.FC<{ children: React.ReactNode; betaOptions?: string[] }> = ({
   children,
+  betaOptions = [],
 }) => {
   const pathname = usePathname();
   const route = resolveWorkspaceRoute(pathname);
@@ -222,7 +223,7 @@ export const AppShell: React.FC<{ children: React.ReactNode }> = ({
             </Link>
             <span className="cb-editor-header-divider" aria-hidden="true" />
             <React.Suspense fallback={null}>
-              <TopBar />
+              <TopBar betaOptions={betaOptions} />
             </React.Suspense>
           </>
         ) : (

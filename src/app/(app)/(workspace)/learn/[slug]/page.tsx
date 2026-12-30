@@ -2,8 +2,10 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft } from "lucide-react";
+import { is3dViewEnabled } from "../../../../../components/betaOptions";
 import { LessonActions } from "../../../../../components/LearnClient";
 import { getCircuitLesson } from "../../../../../content/lessons";
+import { getBetaSettings } from "../../../../../lib/betaSettings";
 import { BRAND_NAME } from "../../../../../lib/brand";
 
 interface LessonPageProps {
@@ -24,6 +26,8 @@ export default async function LessonPage({ params }: LessonPageProps) {
   const { slug } = await params;
   const lesson = getCircuitLesson(slug);
   if (!lesson) notFound();
+  const { settings } = await getBetaSettings();
+  const show3d = !!settings?.enabled && is3dViewEnabled(settings.options);
 
   return (
     <main className="cb-app-page">
@@ -52,7 +56,7 @@ export default async function LessonPage({ params }: LessonPageProps) {
               )}
             </section>
           ))}
-          <LessonActions slug={lesson.slug} templateId={lesson.templateId} />
+          <LessonActions slug={lesson.slug} templateId={lesson.templateId} show3d={show3d} />
         </article>
     </main>
   );

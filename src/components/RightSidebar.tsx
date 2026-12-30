@@ -55,7 +55,7 @@ const SENSOR_GROUPS: Record<string, string> = {
 
 const displayCategory = (device: DeviceDefinition) => SENSOR_GROUPS[device.id] ?? device.category;
 
-export const RightSidebar = React.memo(({ betaOptions = [] }: { betaOptions: string[] }) => {
+export const RightSidebar = React.memo(({ betaOptions = [], onPlace }: { betaOptions: string[]; onPlace?: (id: string) => void }) => {
   const router = useRouter();
   React.useEffect(() => {
     if (typeof BroadcastChannel === "undefined") return;
@@ -63,7 +63,7 @@ export const RightSidebar = React.memo(({ betaOptions = [] }: { betaOptions: str
     channel.onmessage = () => router.refresh();
     return () => channel.close();
   }, [router]);
-  const singleClick = betaOptions.includes("quickPlace");
+  const singleClick = !!onPlace || betaOptions.includes("quickPlace");
   const compact = betaOptions.includes("compact");
   const showPins = betaOptions.includes("pins");
   const devices = useCircuitStore((s) => s.devices);
@@ -142,6 +142,7 @@ export const RightSidebar = React.memo(({ betaOptions = [] }: { betaOptions: str
 
   const quickPlace = (deviceId: string) => {
     if (isSimulating) return;
+    if (onPlace) return onPlace(deviceId);
     const { viewport, parts } = useCircuitStore.getState();
     const canvasRect = document
       .querySelector(".cb-canvas-svg")

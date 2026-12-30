@@ -5,7 +5,8 @@ import { MAX_PROJECT_NAME_LENGTH } from "../utils/storage";
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { usePathname, useSearchParams } from "next/navigation";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { is3dViewEnabled } from "./betaOptions";
 import {
   Check,
   CircleHelp,
@@ -21,9 +22,17 @@ import { navigationConfig } from "../config/navigation";
 import { ReadyCheckIcon, ResistorTraceLoader } from "./ui/CircuitLoader";
 import { UserAvatar } from "./UserAvatar";
 
-export const TopBar: React.FC = () => {
+export const TopBar: React.FC<{ betaOptions?: string[] }> = ({ betaOptions = [] }) => {
   const pathname = usePathname();
+  const router = useRouter();
   const searchParams = useSearchParams();
+  React.useEffect(() => {
+    if (typeof BroadcastChannel === "undefined") return;
+    const channel = new BroadcastChannel("cirkit:beta");
+    channel.onmessage = () => router.refresh();
+    return () => channel.close();
+  }, [router]);
+  const show3dView = is3dViewEnabled(betaOptions);
   const activeProjectId = searchParams.get("projectId");
   const isNewProject = searchParams.get("new") === "1" && !activeProjectId;
   const projectName = useCircuitStore((s) => s.projectName);
@@ -132,7 +141,9 @@ export const TopBar: React.FC = () => {
 
       <div className="cb-topbar-right">
         <nav className="cb-view-tabs" aria-label="Workspace view">
-          {navigationConfig.workspaceViews.map((tab) => {
+          {navigationConfig.workspaceViews
+            .filter((tab) => tab.viewMode !== "3d" || show3dView)
+            .map((tab) => {
             const Icon = tab.icon;
             return (
               <Link

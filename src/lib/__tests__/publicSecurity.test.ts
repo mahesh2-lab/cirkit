@@ -89,10 +89,34 @@ describe("remote compiler", () => {
   const request = { boardId: "arduino-uno", toolchainId: "arduino-cli-avr" as const, targetId: "arduino:avr:uno", files: [] };
   const token = "test-only-token-32-characters-long";
   const config = { url: "https://runner.test/v1/compile", baseUrl: "https://runner.test", token };
+  const productionEnv = { NODE_ENV: "production", MCU_COMPILER_AUTH_TOKEN: token };
   it("fails closed with absent or incomplete runner configuration", () => {
     expect(() => compilerRunnerConfig({})).toThrow("An isolated compiler runner is required.");
-    expect(() => compilerRunnerConfig({ MCU_COMPILER_RUNNER_URL: "https://runner.test", MCU_COMPILER_AUTH_TOKEN: "weak" })).toThrow();
-    expect(compilerRunnerConfig({ MCU_COMPILER_RUNNER_URL: "https://runner.test", MCU_COMPILER_AUTH_TOKEN: token })).toEqual(config);
+    expect(() => compilerRunnerConfig({ ...productionEnv, MCU_COMPILER_RUNNER_URL: "https://runner.test", MCU_COMPILER_AUTH_TOKEN: "weak" })).toThrow("Compiler runner is not securely configured.");
+    expect(() => compilerRunnerConfig({ ...productionEnv, MCU_COMPILER_RUNNER_URL: "http://host.docker.internal:3400", MCU_COMPILER_ALLOW_PRIVATE_HTTP: "true", MCU_COMPILER_AUTH_TOKEN: undefined })).toThrow("Compiler runner is not securely configured.");
+    expect(() => compilerRunnerConfig({ ...productionEnv, MCU_COMPILER_RUNNER_URL: "http://host.docker.internal:3400", MCU_COMPILER_ALLOW_PRIVATE_HTTP: "true", MCU_COMPILER_AUTH_TOKEN: "x".repeat(31) })).toThrow("Compiler runner is not securely configured.");
+    expect(compilerRunnerConfig({ ...productionEnv, MCU_COMPILER_RUNNER_URL: "https://runner.test" })).toEqual(config);
+  });
+  it.each(["http://localhost:3400", "http://127.0.0.1:3400", "http://[::1]:3400"])("allows production loopback HTTP: %s", (url) => {
+    expect(compilerRunnerConfig({ ...productionEnv, MCU_COMPILER_RUNNER_URL: url })).toEqual({ url: `${url}/v1/compile`, baseUrl: url, token });
+  });
+  it("allows only explicitly opted-in Docker host-gateway HTTP in production", () => {
+    const url = "http://host.docker.internal:3400";
+    expect(compilerRunnerConfig({ ...productionEnv, MCU_COMPILER_RUNNER_URL: url, MCU_COMPILER_ALLOW_PRIVATE_HTTP: "true" })).toEqual({ url: `${url}/v1/compile`, baseUrl: url, token });
+  });
+  it.each([undefined, "", "false", "1", "TRUE"])("rejects Docker host-gateway HTTP with opt-in %s", (optIn) => {
+    expect(() => compilerRunnerConfig({ ...productionEnv, MCU_COMPILER_RUNNER_URL: "http://host.docker.internal:3400", MCU_COMPILER_ALLOW_PRIVATE_HTTP: optIn })).toThrow("Compiler runner URL is invalid.");
+  });
+  it.each([
+    "http://host.docker.internal", "http://host.docker.internal:3401", "http://runner.test:3400",
+    "http://172.17.0.1:3400", "http://host.docker.internal.evil.test:3400", "http://evil-host.docker.internal:3400",
+    "http://host.docker.internal.:3400", "http://host.docker.internal:99999", "not a URL",
+    "http://user:pass@host.docker.internal:3400", "http://host.docker.internal:3400@evil.test:3400",
+    "http://host.docker.internal:3400?query=value", "http://host.docker.internal:3400#fragment",
+    "https://user:pass@runner.test", "https://runner.test?query=value", "https://runner.test#fragment",
+    "ftp://host.docker.internal:3400",
+  ])("rejects invalid or unsafe compiler URL even with opt-in: %s", (url) => {
+    expect(() => compilerRunnerConfig({ ...productionEnv, MCU_COMPILER_RUNNER_URL: url, MCU_COMPILER_ALLOW_PRIVATE_HTTP: "true" })).toThrow("Compiler runner URL is invalid.");
   });
   it("authenticates the isolated runner and never follows redirects", async () => {
     const result = { ok: false, boardId: request.boardId, toolchainId: request.toolchainId, fqbn: request.targetId, artifact: null, hex: null, diagnostics: [], stdout: "", stderr: "Error", durationMs: 5 };

@@ -38,7 +38,9 @@ function detectStageDockZone(
   return "bottom";
 }
 
-export function EditorWorkbench({ betaOptions }: {
+export function EditorWorkbench({ betaOptions, children, onPlace }: {
+  children?: React.ReactNode;
+  onPlace?: (id: string) => void;
   betaOptions: string[];
 }) {
   const workbenchRef = useRef<HTMLDivElement>(null);
@@ -106,7 +108,7 @@ export function EditorWorkbench({ betaOptions }: {
   return (
     <div ref={workbenchRef} className="cb-workbench-root">
       <h1 className="sr-only">Circuit editor</h1>
-      {componentsDock === "left" && <RightSidebar betaOptions={betaOptions} />}
+      {componentsDock === "left" && <RightSidebar betaOptions={betaOptions} onPlace={onPlace} />}
 
       <div
         ref={stageRef}
@@ -117,7 +119,7 @@ export function EditorWorkbench({ betaOptions }: {
           className="cb-canvas-slot"
           style={hideCanvas ? { display: "none" } : undefined}
         >
-          <WorkspaceCanvas />
+          {children ?? <WorkspaceCanvas />}
         </div>
         {panelOpen && !arduinoBeforeCanvas && <ArduinoCodePanel />}
 
@@ -133,7 +135,7 @@ export function EditorWorkbench({ betaOptions }: {
         )}
       </div>
 
-      {componentsDock === "right" && <RightSidebar betaOptions={betaOptions} />}
+      {componentsDock === "right" && <RightSidebar betaOptions={betaOptions} onPlace={onPlace} />}
 
       {activeDragPanel === "components" &&
         (hoverDockZone === "left" || hoverDockZone === "right") && (

@@ -201,9 +201,11 @@ export function LearnClient({ lessons }: { lessons: CircuitLesson[] }) {
 export function LessonActions({
   slug,
   templateId,
+  show3d = false,
 }: {
   slug: string;
   templateId?: string;
+  show3d?: boolean;
 }) {
   const router = useRouter();
   const rawCompleted = useSyncExternalStore(
@@ -219,7 +221,7 @@ export function LessonActions({
     ? circuitTemplates.find((item) => item.id === templateId)
     : undefined;
 
-  async function openStarterCircuit() {
+  async function openStarterCircuit(in3D = false) {
     if (!template) return;
     setOpening(true);
     setError(null);
@@ -251,7 +253,7 @@ export function LessonActions({
       const id = payload?.project?.id ?? payload?.id;
       if (!response.ok) throw responseError(response.status, payload, "Could not create starter circuit.");
       if (typeof id !== "string") throw new RequestError("Could not confirm starter circuit creation. Check My Projects before retrying.");
-      router.push(`/editor?projectId=${encodeURIComponent(id)}`);
+      router.push(in3D ? `/editor-3d?projectId=${encodeURIComponent(id)}&lesson=${encodeURIComponent(slug)}` : `/editor?projectId=${encodeURIComponent(id)}`);
     } catch (err) {
       setError(friendlyError(err, "Could not open starter circuit. Check My Projects before retrying."));
       setOpening(false);
@@ -271,16 +273,28 @@ export function LessonActions({
         </button>
 
         {template ? (
-          <LoadingButton
-            className="cb-dash-button primary"
-            loading={opening}
-            loadingLabel="Opening starter circuit…"
-            loaderVariant="inverse"
-            onClick={() => void openStarterCircuit()}
-          >
-            <Play size={14} aria-hidden="true" />
-            <span>Open starter circuit</span>
-          </LoadingButton>
+          <>
+            {show3d && (
+              <button
+                type="button"
+                className="cb-settings-btn"
+                disabled={opening}
+                onClick={() => void openStarterCircuit(true)}
+              >
+                Open in 3D
+              </button>
+            )}
+            <LoadingButton
+              className="cb-dash-button primary"
+              loading={opening}
+              loadingLabel="Opening starter circuit…"
+              loaderVariant="inverse"
+              onClick={() => void openStarterCircuit()}
+            >
+              <Play size={14} aria-hidden="true" />
+              <span>Open starter circuit</span>
+            </LoadingButton>
+          </>
         ) : (
           <Link className="cb-lesson-template-link" href="/templates">
             Browse templates <ArrowRight size={14} aria-hidden="true" />

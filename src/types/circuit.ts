@@ -1,4 +1,4 @@
-export type ViewMode = 'circuit' | 'schematic' | 'components';
+export type ViewMode = 'circuit' | '3d' | 'schematic' | 'components';
 
 export type WireStyle = 'orthogonal' | 'straight' | 'curved';
 

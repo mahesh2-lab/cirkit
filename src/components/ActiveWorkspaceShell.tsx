@@ -520,21 +520,23 @@ export const ActiveWorkspaceShell: React.FC<{
         return;
       }
 
+      const is3D = pathnameRef.current === "/editor-3d";
       const isCanvasView =
         pathnameRef.current === "/editor" ||
         pathnameRef.current === "/schematic";
 
-      if (mod && (key === "a" || e.code === "KeyA") && isCanvasView) {
+      if (mod && (key === "a" || e.code === "KeyA") && (isCanvasView || is3D)) {
         e.preventDefault();
         window.getSelection()?.removeAllRanges();
-        state.selectAll();
+        if (is3D) state.setSelection(state.parts.map(p => p.id), state.wires.map(w => w.id));
+        else state.selectAll();
         return;
       }
 
       if (e.key === "Delete" || e.key === "Backspace") {
         e.preventDefault();
         if (!state.isSimulating) {
-          state.deleteSelected();
+          if (!is3D || !state.selectedNoteId) state.deleteSelected();
         }
         return;
       }
@@ -580,7 +582,7 @@ export const ActiveWorkspaceShell: React.FC<{
       const role = target?.getAttribute("role");
       if (
         !mod &&
-        isCanvasView &&
+        (isCanvasView || is3D) &&
         state.selectedPartIds.length > 0 &&
         role !== "slider" &&
         role !== "menu" &&
@@ -608,7 +610,7 @@ export const ActiveWorkspaceShell: React.FC<{
         return;
       }
 
-      if (!mod && e.code === "Space" && isCanvasView) {
+      if (!mod && e.code === "Space" && (isCanvasView || is3D)) {
         if (
           target?.tagName === "BUTTON" ||
           role === "slider" ||

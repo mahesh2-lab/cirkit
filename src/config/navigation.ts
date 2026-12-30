@@ -1,5 +1,6 @@
 import {
   BookOpen,
+  Box,
   CircuitBoard,
   FolderOpen,
   Globe2,
@@ -39,6 +40,7 @@ export const navigationConfig = {
   ] satisfies AppNavigationItem[],
   workspaceViews: [
     { href: "/editor", label: "Circuit", icon: CircuitBoard, viewMode: "circuit" },
+    { href: "/editor-3d", label: "3D View", icon: Box, viewMode: "3d" },
     { href: "/schematic", label: "Schematic", icon: Workflow, viewMode: "schematic" },
     { href: "/components", label: "Component List", icon: Layers, viewMode: "components" },
   ] satisfies Array<AppNavigationItem & { viewMode: ViewMode }>,
@@ -52,6 +54,7 @@ export const navigationConfig = {
     { path: "/settings", title: "Settings", shell: "app", header: "standard" },
     { path: "/templates", title: "Templates", shell: "app", header: "standard" },
     { path: "/editor", title: "Circuit editor", shell: "workspace", header: "editor", viewMode: "circuit" },
+    { path: "/editor-3d", title: "3D View", shell: "workspace", header: "editor", viewMode: "3d" },
     { path: "/schematic", title: "Schematic", shell: "workspace", header: "editor", viewMode: "schematic" },
     { path: "/components", title: "Component List", shell: "workspace", header: "editor", viewMode: "components" },
   ] satisfies WorkspaceRoute[],

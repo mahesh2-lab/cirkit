@@ -15,9 +15,11 @@ export function compilerRunnerConfig(env: Record<string, string | undefined> = p
   try {
     const base = new URL(url);
     const isLoopback = base.hostname === "localhost" || base.hostname === "127.0.0.1" || base.hostname === "[::1]";
+    const isAllowedHostGateway = env.MCU_COMPILER_ALLOW_PRIVATE_HTTP === "true" &&
+      base.hostname === "host.docker.internal" && base.port === "3400";
     if (
       !["http:", "https:"].includes(base.protocol) ||
-      (base.protocol === "http:" && env.NODE_ENV === "production" && !isLoopback) ||
+      (base.protocol === "http:" && env.NODE_ENV === "production" && !isLoopback && !isAllowedHostGateway) ||
       base.username || base.password || base.search || base.hash
     ) throw new Error();
     return {
