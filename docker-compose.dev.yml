@@ -1,4 +1,5 @@
 # Local development stack: PostgreSQL database + isolated compiler runner.
+# Build the combined job image first (see docs/production-compiler-isolation.md).
 # Run in the foreground (no -d):
 #   docker compose -f docker-compose.dev.yml up --build
 services:
@@ -22,22 +23,13 @@ services:
   compiler:
     build:
       context: .
-      dockerfile_inline: |
-        FROM docker:cli
-        RUN apk add --no-cache nodejs
-        WORKDIR /app
-        COPY scripts/compiler-runner.mjs scripts/dev-docker-compiler-runner.mjs ./scripts/
-        ENTRYPOINT []
-        CMD ["node", "scripts/dev-docker-compiler-runner.mjs"]
+      target: compiler-dev-runner
     container_name: cirkit-compiler-runner
-    env_file:
-      - .env
     environment:
+      MCU_COMPILER_AUTH_TOKEN: "${MCU_COMPILER_AUTH_TOKEN:-}"
       NODE_ENV: development
-      MCU_COMPILER_BIND: "0.0.0.0"
       MCU_COMPILER_PORT: "3400"
       MCU_COMPILER_IMAGE: "localhost/cirkit-compiler-job:1"
-      MCU_COMPILER_ESP32_IMAGE: "localhost/cirkit-compiler-job-esp32:1"
     ports:
       - "127.0.0.1:3400:3400"
     volumes:

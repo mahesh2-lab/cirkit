@@ -28,7 +28,7 @@ it("never forwards runtime library operations in production", async () => {
   expect(fetchRunner).not.toHaveBeenCalled();
 });
 
-it("forwards ESP32 and Pico compilation to the isolated runner without legacy flags", async () => {
+it("forwards ESP32 but rejects Pico compilation before contacting the isolated runner", async () => {
   auth.mockResolvedValue({ user: { id: "mcu-compile" } });
   vi.stubEnv("ENABLE_ESP32", "false");
   vi.stubEnv("ENABLE_RP2040", "false");
@@ -43,13 +43,18 @@ it("forwards ESP32 and Pico compilation to the isolated runner without legacy fl
         method: "POST",
         body: JSON.stringify({ ...selection, files: [{ name: "sketch.ino", content: "void setup() {} void loop() {}" }] }),
       }));
-      expect(response.status).toBe(503);
-      expect(await response.json()).toEqual({ error: "Isolated compiler could not complete the request." });
-      const payload = JSON.parse(String(fetchRunner.mock.lastCall?.[1]?.body));
-      expect(payload.boardId).toBe("boardId" in selection ? selection.boardId : "rpi-pico");
+      if ("boardId" in selection) {
+        expect(response.status).toBe(503);
+        expect(await response.json()).toEqual({ error: "Isolated compiler could not complete the request." });
+        const payload = JSON.parse(String(fetchRunner.mock.lastCall?.[1]?.body));
+        expect(payload.boardId).toBe(selection.boardId);
+      } else {
+        expect(response.status).toBe(400);
+        expect(await response.json()).toEqual({ error: "Raspberry Pi Pico firmware compilation is not available in this deployment." });
+      }
     }
   }
-  expect(fetchRunner).toHaveBeenCalledTimes(4);
+  expect(fetchRunner).toHaveBeenCalledTimes(2);
 });
 
 it.each(["false", "true"])("applies the private HTTP opt-in (%s) to both production compile routes", async (optIn) => {

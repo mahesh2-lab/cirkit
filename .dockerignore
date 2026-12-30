@@ -18,6 +18,8 @@
 !public/**
 !scripts/
 !scripts/build-compiler-job.mjs
+!scripts/compiler-runner.mjs
+!scripts/dev-docker-compiler-runner.mjs
 !scripts/moderate-community.mjs
 **/.env
 **/.env.*

@@ -1,4 +1,5 @@
 services:
+  # The combined AVR/ESP32 job image runs under the separate rootless Podman user.
   cirkit:
     image: ghcr.io/mahesh2-lab/cirkit:${IMAGE_TAG:-latest}
     container_name: cirkit

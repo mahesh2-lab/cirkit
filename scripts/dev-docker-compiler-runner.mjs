@@ -1,3 +1,3 @@
-// Local Docker development uses the same isolated job runner; always binds loopback.
+// Direct local development binds loopback; Compose supplies --dev-container and publishes loopback only.
 process.argv.push("--dev-docker");
 await import("./compiler-runner.mjs");

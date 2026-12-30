@@ -12,7 +12,7 @@ bash -n scripts/verify-launch-wsl.sh
 bash scripts/verify-launch-wsl.sh 2>&1 | tee cirkit-wsl-audit.log
 ```
 
-Check the printed PASS/FAIL lines and final exit result (`set -o pipefail` before piping if using it in automation). The script builds clean Linux images, runs source checks and dependency audits, tests full native firmware (including a test-only Pico toolchain), verifies rootless AVR restrictions and real compilation, applies migrations to a unique local PostgreSQL container, backs up and restores that schema to another disposable database, and checks the production HTTP server. It uses temporary local credentials and no existing `.env` file. Images are built from scratch with the lockfile; large toolchain downloads can take time. The test-only Pico image is not part of the app or production AVR job image.
+Check the printed PASS/FAIL lines and final exit result (`set -o pipefail` before piping if using it in automation). The script builds clean Linux images, runs source checks and dependency audits, tests native AVR firmware (excluding the Pico compiler integration suite), verifies rootless AVR restrictions and real AVR/ESP32 compilation from the same job image, applies migrations to a unique local PostgreSQL container, backs up and restores that schema to another disposable database, and checks the production HTTP server. It uses temporary local credentials and no existing `.env` file. Images are built from scratch with the lockfile; large toolchain downloads can take time. No Pico toolchain is installed. ESP32 browser and runtime acceptance remain separate gates described in `production-compiler-isolation.md`.
 
 ## 2. Production Neon verification (separate from the rehearsal)
 

@@ -1,0 +1,15 @@
+[Unit]
+Description=Cirkit isolated firmware compiler runner
+
+[Service]
+Type=simple
+Environment=NODE_ENV=production
+EnvironmentFile=%h/.config/cirkit/compiler.env
+EnvironmentFile=%h/.local/share/cirkit-compiler/current/image.env
+WorkingDirectory=%h/.local/share/cirkit-compiler/current
+ExecStart=/usr/bin/env node %h/.local/share/cirkit-compiler/current/compiler-runner.mjs
+Restart=on-failure
+RestartSec=3
+
+[Install]
+WantedBy=default.target

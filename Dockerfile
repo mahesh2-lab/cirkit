@@ -44,7 +44,7 @@ ENV NODE_ENV=production \
     ARDUINO_METRICS_ENABLED=false \
     MCU_COMPILER_OFFLINE=true
 
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl openssl \
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl openssl python3 \
     && rm -rf /var/lib/apt/lists/* \
     && case "${TARGETARCH}" in \
         amd64) cli_arch=64bit ;; \
@@ -62,17 +62,35 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
 
 USER node
 
-# Install pinned AVR and RP2040 toolchains; ESP32 uses its separate compiler image.
+# Both supported board cores are installed in one offline job image.
 RUN arduino-cli core update-index \
     && arduino-cli core install arduino:avr@1.8.6 \
-    && arduino-cli core update-index --additional-urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json \
-    && arduino-cli core install rp2040:rp2040@6.5.0 --additional-urls https://github.com/earlephilhower/arduino-pico/releases/download/global/package_rp2040_index.json \
     && arduino-cli core list
 
+RUN arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json \
+    && arduino-cli core install esp32:esp32@3.3.12 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json \
+    && arduino-cli core list
+RUN arduino-cli lib install --no-deps \
+    "Adafruit BusIO@1.17.4" "Adafruit Unified Sensor@1.2.0" \
+    "Adafruit GFX Library@2.0.1" "Adafruit SSD1306@2.5.18" "Adafruit MCP23017 Arduino Library@2.3.2" \
+    "Adafruit LiquidCrystal@2.0.4" "IRremote@4.7.1" \
+    "LiquidCrystal I2C@1.1.2" "LiquidCrystal@1.0.7" \
+    "Keypad@3.1.1" "Adafruit NeoPixel@1.16.0" "OneWire@2.3.8" \
+    "DHT sensor library@1.4.7" "Stepper@1.1.3" "ghostl@1.0.1" "EspSoftwareSerial@8.1.0" "ESP32Servo@6.0.0"
+
+# Copy application compiler code after the expensive toolchain layers for build-cache reuse.
 COPY --from=compiler-bundle --chown=node:node /app/dist/compiler-job.mjs /app/compiler-job.mjs
 ENTRYPOINT ["node", "/app/compiler-job.mjs"]
 
-# Full Linux integration tests use the same pinned toolchains.
+# Development-only runner; never used by the production web image.
+FROM docker:cli AS compiler-dev-runner
+RUN apk add --no-cache nodejs
+WORKDIR /app
+COPY scripts/compiler-runner.mjs scripts/dev-docker-compiler-runner.mjs ./scripts/
+ENTRYPOINT []
+CMD ["node", "scripts/dev-docker-compiler-runner.mjs", "--dev-container"]
+
+# Linux AVR integration tests use the same pinned toolchain.
 FROM verification AS firmware-verification
 COPY --from=compiler-job /usr/local/bin/arduino-cli /usr/local/bin/arduino-cli
 COPY --from=compiler-job /opt/arduino /opt/arduino

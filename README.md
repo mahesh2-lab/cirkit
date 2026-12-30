@@ -104,10 +104,10 @@ Cirkit is a Next.js app backed by PostgreSQL (via Prisma). You can spin it up lo
    npm install
    ```
 
-2. **Start PostgreSQL** (using the included `docker-compose.yml`)
+2. **Start PostgreSQL** (using the included `docker-compose.dev.yml`)
 
    ```bash
-   docker compose up -d db
+   docker compose -f docker-compose.dev.yml up -d db
    ```
 
 3. **Set your environment variables** in a local `.env` file (never commit secrets!):

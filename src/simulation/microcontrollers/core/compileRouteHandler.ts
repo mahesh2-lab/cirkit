@@ -32,6 +32,9 @@ export async function handleFirmwareCompilePost(
     }
     const raw = parsed.value;
     const { board, target, files, libraries } = validateFirmwareCompilationRequest(raw);
+    if (target.id === 'arduino-cli-rp2040') {
+      throw new ToolchainValidationError('Raspberry Pi Pico firmware compilation is not available in this deployment.', 400);
+    }
     const config = compilerRunnerConfig();
     const release = acquireCompilerSlot(session.user.id);
     if (!release) return rateLimitResponse(5);

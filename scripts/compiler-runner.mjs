@@ -13,10 +13,10 @@ if (devDocker && process.env.NODE_ENV === "production") {
 }
 const engine = devDocker ? "docker" : "podman";
 const token = process.env.MCU_COMPILER_AUTH_TOKEN;
-const image = process.env.MCU_COMPILER_IMAGE || (devDocker ? "localhost/cirkit-compiler-job-esp32:1" : "localhost/cirkit-compiler-job:1");
-const esp32Image = process.env.MCU_COMPILER_ESP32_IMAGE || (devDocker ? image : undefined);
+const image = process.env.MCU_COMPILER_IMAGE || "localhost/cirkit-compiler-job:1";
 const esp32Cpus = Math.min(2, availableParallelism());
-const host = devDocker ? "127.0.0.1" : process.env.MCU_COMPILER_BIND || "127.0.0.1";
+// Compose publishes the development container exclusively on host loopback.
+const host = devDocker ? (process.argv.includes("--dev-container") ? "0.0.0.0" : "127.0.0.1") : process.env.MCU_COMPILER_BIND || "127.0.0.1";
 const port = Number(process.env.MCU_COMPILER_PORT || 3400);
 // Only the loopback-only, single-developer runner may mutate its library cache.
 const allowLibraryInstall = devDocker && process.env.ALLOW_LIBRARY_INSTALL !== "false";
@@ -319,11 +319,10 @@ async function compile(body, response) {
   } catch {
     return reply(response, 400, { error: "Invalid JSON payload." });
   }
-  const esp32 = request?.toolchainId === "arduino-cli-esp32";
-  if (esp32 && !esp32Image) {
-    console.warn("Compiler job rejected: MCU_COMPILER_ESP32_IMAGE is not configured.");
-    return reply(response, 503, { error: "ESP32 compiler image is not configured." });
+  if (!["arduino-cli-avr", "arduino-cli-esp32"].includes(request?.toolchainId)) {
+    return reply(response, 400, { error: "Requested toolchain is not enabled in this deployment." });
   }
+  const esp32 = request.toolchainId === "arduino-cli-esp32";
   if (allowLibraryInstall) await ensureVolumeReady();
   return new Promise((resolve) => {
     const name = `cirkit-job-${randomUUID()}`;
@@ -342,7 +341,7 @@ async function compile(body, response) {
       `--tmpfs=/tmp:rw,nosuid,nodev,${esp32 && devDocker ? "exec" : "noexec"},size=${esp32 ? 512 : 256}m,mode=1777`,
       "--env=HOME=/tmp", "--env=TMPDIR=/tmp", "--env=MCU_COMPILER_OFFLINE=true",
       ...extraLibMounts,
-      "-i", esp32 ? esp32Image : image,
+      "-i", image,
     ], { shell: false, stdio: ["pipe", "pipe", "pipe"] });
     const output = [];
     let size = 0;

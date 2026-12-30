@@ -31,10 +31,10 @@ if podman image exists "$test_image"; then
   check 'Non-native unit and route regression tests' podman run --rm "$test_image" npx vitest run src --exclude '**/arduinoCompiler.test.ts' --exclude '**/avrBoardFirmwareFeatures.test.ts' --exclude '**/avrFirmwareHardwareBridge.test.ts' --exclude '**/rp2040Integration.test.ts'
 fi
 check 'Production app build' podman build --target runner -t "$app_image" .
-check 'Pinned AVR/RP2040 job image' podman build --target compiler-job --build-arg "TARGETARCH=$arch" -t "$job_image" .
-check 'Linux firmware test image (AVR and Pico)' podman build --target firmware-verification --build-arg "TARGETARCH=$arch" -t "$firmware_image" .
+check 'Pinned combined AVR/ESP32 job image' podman build --target compiler-job --build-arg "TARGETARCH=$arch" -t "$job_image" .
+check 'Linux AVR firmware test image' podman build --target firmware-verification --build-arg "TARGETARCH=$arch" -t "$firmware_image" .
 if podman image exists "$firmware_image"; then
-  check 'Complete application tests including native firmware' podman run --rm "$firmware_image" npm test -- src
+  check 'Application tests including native AVR firmware (Pico compiler excluded)' podman run --rm "$firmware_image" npm test -- src --exclude '**/rp2040Integration.test.ts'
 fi
 
 if podman image exists "$job_image"; then
@@ -43,7 +43,7 @@ if podman image exists "$job_image"; then
   MCU_COMPILER_IMAGE="$job_image" MCU_COMPILER_BIND=127.0.0.1 MCU_COMPILER_PORT="$runner_port" MCU_COMPILER_AUTH_TOKEN="$token" node scripts/compiler-runner.mjs &
   runner_pid=$!
   sleep 2
-  check 'Authenticated real AVR compile and library denial' env CIRKIT_AUDIT_COMPILER_URL="http://127.0.0.1:$runner_port/v1/compile" MCU_COMPILER_AUTH_TOKEN="$token" node scripts/verify-compiler-runner.mjs
+  check 'Authenticated AVR and ESP32 compilation from the same image and library denial' env CIRKIT_AUDIT_ESP32=true CIRKIT_AUDIT_COMPILER_URL="http://127.0.0.1:$runner_port/v1/compile" MCU_COMPILER_AUTH_TOKEN="$token" node scripts/verify-compiler-runner.mjs
 fi
 
 if podman image exists "$app_image"; then

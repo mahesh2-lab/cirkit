@@ -18,7 +18,7 @@ Browser -> authenticated Next.js API -> private authenticated runner
                                (no network, no host mounts, disposable)
 ```
 
-The application container is built from the Dockerfile's `runner` target and does not contain Arduino CLI. The `compiler-job` target contains the pinned AVR and RP2040 toolchains and a bundled stdin/stdout job entry point, not the web server or database configuration.
+The application container is built from the Dockerfile's `runner` target and does not contain Arduino CLI. The single `compiler-job` image contains the pinned AVR and ESP32 cores, preinstalled libraries and a bundled stdin/stdout job entry point, not the web server or database configuration. Raspberry Pi Pico firmware compilation is disabled; no RP2040 core is downloaded.
 
 The host runner must execute as a dedicated unprivileged Linux user with rootless Podman and cgroup v2 resource limits functioning. Never mount a Docker or Podman socket into the application, and never run the runner as root.
 
@@ -31,7 +31,7 @@ The host runner must execute as a dedicated unprivileged Linux user with rootles
    podman build --target compiler-job --build-arg TARGETARCH=amd64 -t localhost/cirkit-compiler-job:1 .
    ```
 
-   Use `TARGETARCH=arm64` on ARM64. The build downloads the existing pinned Arduino CLI and AVR core, checks the CLI archive checksum, and bundles the existing compiler implementation.
+   Use `TARGETARCH=arm64` on ARM64. The build downloads the pinned Arduino CLI, AVR and ESP32 cores, checks the CLI archive checksum, installs the pinned libraries, and bundles the existing compiler implementation.
 
 3. Generate a strong unique runner token (for example, `openssl rand -hex 32`). Store it in the runner service's protected environment and in the application runtime environment. Do not commit it or put it in the compiler image.
 4. Configure the runner service with `MCU_COMPILER_AUTH_TOKEN`, `MCU_COMPILER_IMAGE=localhost/cirkit-compiler-job:1`, `MCU_COMPILER_PORT=3400` and a bind address reachable only from the application. For same-host Docker, the host-gateway address can be determined with:
@@ -68,22 +68,86 @@ The host runner must execute as a dedicated unprivileged Linux user with rootles
 
    Use the GHCR `IMAGE_TAG` matching the release (the GitHub Actions deployment sets it to the commit SHA). The Compose file and application image must both include the validator change. Changing this application-side URL policy alone does not require rebuilding or restarting the Podman compiler.
 
-## Optional ESP32 compiler
+## Combined AVR and ESP32 compiler
 
-Keep the default AVR/RP2040 deployment unless the ESP32 image has passed release verification.
-After building the base image under the same dedicated rootless Podman user, build the ESP32
-image using the pinned Arduino ESP32 3.3.12 core and preinstalled libraries:
+The GitHub deployment workflow builds and publishes one AMD64 compiler image,
+`ghcr.io/<owner>/cirkit-compiler:<compiler-input-hash>`. Its release tag is a SHA-256
+fingerprint of the compiler build inputs, board definitions, dependencies and deployment
+scripts, not the application commit SHA. An existing image is reused. The compiler
+deployment connects as `cirkit-compiler`, pulls the image only when needed, switches
+the runner, verifies AVR and ESP32 compilation and rejects Pico requests. A failed
+verification restores the previous verified release (or stops the first failed release).
+The application deployment waits for compiler deployment/verification to succeed.
+No Docker or Podman socket is shared with the production application.
+
+### One-time setup for automatic compiler deployment
+
+1. In an administrator shell on the VPS, enable the dedicated user's systemd manager:
+
+   ```sh
+   sudo loginctl enable-linger cirkit-compiler
+   ```
+
+2. Authorize a dedicated SSH deployment key for `cirkit-compiler` in that user's
+   `~/.ssh/authorized_keys`. Add its private key to the GitHub production environment
+   secret `VPS_COMPILER_SSH_KEY`. The workflow reuses `VPS_HOST`, `VPS_PORT` and
+   `VPS_KNOWN_HOSTS`. Do not grant the compiler user sudo or Docker-group membership.
+
+3. As `cirkit-compiler`, from the updated source checkout, install the managed unit:
+
+   ```sh
+   install -d -m 700 ~/.config/systemd/user ~/.config/cirkit
+   install -m 600 docs/cirkit-compiler.service ~/.config/systemd/user/cirkit-compiler.service
+   systemctl --user daemon-reload
+   systemctl --user enable cirkit-compiler.service
+   ```
+
+   Use a system-installed Node.js 24 executable available to the user service. If an old
+   runner is running independently, stop it before the first managed deployment so it
+   does not occupy port 3400. The first release is not started until the workflow deploys it.
+   The unit must match the repository template; the workflow checks this before updating.
+
+4. Create `~/.config/cirkit/compiler.env` with mode `600`; use the existing compiler
+   token and the actual private bind address already reachable by the application:
+
+   ```dotenv
+   MCU_COMPILER_AUTH_TOKEN=<existing-strong-token>
+   MCU_COMPILER_BIND=<private-host-gateway-ip>
+   MCU_COMPILER_PORT=3400
+   ```
+
+   Do not put application secrets in this file. Remove the obsolete
+   `MCU_COMPILER_ESP32_IMAGE` setting. The deployment owns the selected image in the
+   release's `image.env` and never changes the token or bind settings.
+
+5. If the GHCR package is private, authenticate as `cirkit-compiler` with a token
+   that has package-read permission (use the interactive login prompt):
+
+   ```sh
+   install -d -m 700 ~/.config/containers
+   podman login --authfile ~/.config/containers/auth.json ghcr.io
+   ```
+
+6. Push the changes to `main` or run the workflow manually. Subsequent releases
+   with the same verified compiler fingerprint skip the compiler pull and restart.
+   Old compiler images are retained for rollback; monitor disk space and remove
+   superseded images manually only after confirming they are not needed for recovery.
+
+   If the user's systemd bus is unavailable, SSH directly as `cirkit-compiler` after
+   enabling lingering. Check `systemctl --user status cirkit-compiler.service` and
+   `journalctl --user -u cirkit-compiler.service` for the managed runner.
+
+### Runtime and development
+Both boards use the same image but retain board-specific resource limits. ESP32 jobs get up to two available CPUs (one on single-CPU hosts),
+1536 MiB memory, 512 MiB temporary space and a 310-second container deadline.
+Windows Docker development can use the same image and the Compose development runner:
 
 ```sh
-podman build -f Dockerfile.dev-esp32 -t localhost/cirkit-compiler-job-esp32:1 .
+docker build --target compiler-job -t localhost/cirkit-compiler-job:1 .
+docker compose -f docker-compose.dev.yml up --build
 ```
 
-Set `MCU_COMPILER_ESP32_IMAGE=localhost/cirkit-compiler-job-esp32:1` on the host runner
-and restart it. Verify the isolated compiler with a smoke test before making the board visible.
-The runner chooses the image using the validated toolchain identifier. ESP32 jobs get up to two available CPUs (one on single-CPU hosts),
-1536 MiB memory, 512 MiB temporary space and a 310-second container deadline.
-Windows Docker development can use the existing `scripts/dev-docker-compiler-runner.mjs` entry
-point with the same images (replace Podman with Docker when building); it binds loopback only.
+Set `MCU_COMPILER_AUTH_TOKEN` in your local `.env` and set the app's runner URL to `http://127.0.0.1:3400`. Compose publishes the development runner on host loopback only. Alternatively run `node scripts/dev-docker-compiler-runner.mjs` directly on the host with the same token and image settings; the direct runner binds loopback.
 
 Run the real firmware acceptance test in a Linux environment with Arduino ESP32 3.3.12 installed:
 
@@ -104,11 +168,11 @@ From the application checkout on the VPS, test the authenticated runner directly
 docker compose -f docker-compose.prod.yml exec -T cirkit node -e 'fetch(new URL("/v1/compile",process.env.MCU_COMPILER_RUNNER_URL),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.MCU_COMPILER_AUTH_TOKEN.trim()},body:JSON.stringify({boardId:"arduino-uno",toolchainId:"arduino-cli-avr",targetId:"arduino:avr:uno",files:[{name:"sketch.ino",content:"void setup(){} void loop(){}"}],libraries:[]}),signal:AbortSignal.timeout(125000),redirect:"error"}).then(async r=>{const d=await r.json();console.log({status:r.status,ok:d.ok,error:d.error,stderr:d.ok===false?d.stderr:undefined})}).catch(e=>{console.error(e.message);process.exitCode=1})'
 ```
 
-HTTP 401 indicates an authentication mismatch; 429 indicates the runner is busy; 504 indicates a timed-out job. HTTP 502 indicates a container or output failure. For an ESP32 image configuration error, verify that `MCU_COMPILER_ESP32_IMAGE` is set in the runner service environment and that the named image exists under the dedicated rootless Podman user (not root). If the compiler job implementation changed, rebuild its image from the matching source revision; runner-script changes only require updating its source and restarting the runner service.
+HTTP 401 indicates an authentication mismatch; 429 indicates the runner is busy; 504 indicates a timed-out job. HTTP 502 indicates a container or output failure. Verify that `MCU_COMPILER_IMAGE` points to the combined image under the dedicated rootless Podman user (not root). If the compiler job implementation changed, rebuild its image from the matching source revision; runner-script changes only require updating its source and restarting the runner service.
 
 ## Limitations and release verification
 
-- The base image supports AVR boards only. The optional ESP32 image is supplied separately; Pico still needs an independently installed and tested isolated toolchain.
+- AVR and ESP32 share one compiler image. RP2040/Pico compiler requests are rejected; existing simulation code and saved projects are retained.
 - Runtime library downloads are disabled in production even if an old `ALLOW_LIBRARY_INSTALL` environment variable is set. Only the baked board core and correctly preinstalled libraries work. Add reviewed, version-pinned libraries at image-build time. Mutable library installation is reserved for the loopback-only, single-user development runner; never expose that runner or its development web app to untrusted users.
 - Limits: 2 active jobs, one active compilation per application account, 8 requests per minute per account, 768 MiB memory, one CPU, 96 processes, 256 MiB temporary workspace, and a 110-second container timeout. Application rate limits are in-memory per process; configure a shared rate limiter before scaling horizontally.
 - Test an ordinary AVR compile and compile failure, unauthorized runner requests (401), absent runner (503), job timeout/removal, memory limits, network denial, unsupported libraries, and no access to app environment/files. Verify no leaked containers with `podman ps -a`.

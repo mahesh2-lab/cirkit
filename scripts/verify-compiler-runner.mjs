@@ -1,11 +1,47 @@
 import assert from 'node:assert/strict';
-const url = new URL(process.env.CIRKIT_AUDIT_COMPILER_URL || 'http://127.0.0.1:33400/v1/compile');
-assert.equal(url.hostname, '127.0.0.1', 'This test only targets a local audit runner');
-const token = process.env.MCU_COMPILER_AUTH_TOKEN;
+import { readFileSync } from 'node:fs';
+import { networkInterfaces } from 'node:os';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const serviceMode = process.argv[2] === '--service-pid';
+let url = new URL(process.env.CIRKIT_AUDIT_COMPILER_URL || 'http://127.0.0.1:33400/v1/compile');
+let token = process.env.MCU_COMPILER_AUTH_TOKEN;
+if (serviceMode) {
+  const [pid, expectedImage] = process.argv.slice(3);
+  assert.match(pid ?? '', /^[1-9]\d*$/);
+  // Read the running service's own environment without logging the token or sourcing shell code.
+  const entries = readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').filter(entry => entry.includes('='));
+  const env = Object.fromEntries(entries.map(entry => [entry.slice(0, entry.indexOf('=')), entry.slice(entry.indexOf('=') + 1)]));
+  assert.ok(env.MCU_COMPILER_IMAGE === expectedImage, 'Compiler service is not using the requested image');
+  assert.equal(env.NODE_ENV, 'production');
+  const bound = env.MCU_COMPILER_BIND || '127.0.0.1';
+  const local = Object.values(networkInterfaces()).flat().some(entry => entry?.family === 'IPv4' && entry.address === bound);
+  assert.ok(local, 'Compiler service must bind a local IPv4 interface');
+  const port = Number(env.MCU_COMPILER_PORT || 3400);
+  assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
+  url = new URL(`http://${bound}:${port}/v1/compile`);
+  token = env.MCU_COMPILER_AUTH_TOKEN;
+} else {
+  assert.equal(url.hostname, '127.0.0.1', 'This test only targets a local audit runner');
+}
+assert.equal(url.protocol, 'http:');
 assert.ok(token && token.length >= 32);
 const body = { boardId: 'arduino-uno', toolchainId: 'arduino-cli-avr', fqbn: 'arduino:avr:uno', files: [{ name: 'sketch.ino', content: 'void setup(){pinMode(13,OUTPUT);} void loop(){digitalWrite(13,HIGH);}' }], libraries: [] };
 const request = (payload, authorized = true) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(authorized ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(payload), signal: AbortSignal.timeout(payload.toolchainId === "arduino-cli-esp32" ? 330000 : 125000), redirect: 'error' });
+if (serviceMode) {
+  let ready = false;
+  for (let attempt = 0; attempt < 15 && !ready; attempt++) {
+    try {
+      const response = await fetch(url, { method: 'POST', signal: AbortSignal.timeout(2000), redirect: 'error' });
+      ready = response.status === 401;
+    } catch { /* Service may still be starting. */ }
+    if (!ready) await delay(1000);
+  }
+  assert.ok(ready, 'Compiler service did not become ready');
+}
 assert.equal((await request(body, false)).status, 401);
+const pico = await request({ ...body, boardId: 'rpi-pico', toolchainId: 'arduino-cli-rp2040', fqbn: 'rp2040:rp2040:rpipico' });
+assert.equal(pico.status, 400, 'Disabled Pico toolchain must be rejected before launching a compiler job');
 const response = await request(body);
 assert.equal(response.status, 200, 'Compiler runner request');
 const result = await response.json();
@@ -16,7 +52,7 @@ assert.equal(denied.status, 200);
 assert.equal((await denied.json()).ok, false);
 console.log('Runner authorization, real firmware compilation and uninstalled library denial passed.');
 
-if (process.env.CIRKIT_AUDIT_ESP32 === "true") {
+if (serviceMode || process.env.CIRKIT_AUDIT_ESP32 === "true") {
   const esp32 = { ...body, boardId: "esp32-devkit-v1", toolchainId: "arduino-cli-esp32", fqbn: "esp32:esp32:esp32",
     files: [{ name: "sketch.ino", content: 'void setup(){pinMode(2,OUTPUT);} void loop(){digitalWrite(2,HIGH); delay(50); digitalWrite(2,LOW); delay(50);}' }] };
   const response = await request(esp32);

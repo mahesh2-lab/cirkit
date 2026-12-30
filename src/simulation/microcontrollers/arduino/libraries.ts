@@ -27,7 +27,7 @@ export const COMMON_ARDUINO_LIBRARIES: readonly ArduinoLibraryEntry[] = [
   { name: 'Adafruit SSD1306', include: 'Adafruit_SSD1306.h', description: 'Drive SSD1306 monochrome OLED displays over I2C or SPI.' },
 ];
 
-// ESP32 image inventory (Dockerfile.dev-esp32), plus its built-in Arduino core libraries.
+// ESP32-compatible inventory in the combined compiler-job image, plus its core libraries.
 export const ESP32_ONLY_ARDUINO_LIBRARIES: readonly ArduinoLibraryEntry[] = [
   { name: 'WiFi', include: 'WiFi.h', description: 'Connect to the simulated access point.', bundled: true },
   { name: 'HTTPClient', include: 'HTTPClient.h', description: 'Send HTTP requests via the configured relay.', bundled: true },

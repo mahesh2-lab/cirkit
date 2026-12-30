@@ -37,7 +37,7 @@ async function run() {
   const raw = JSON.parse(Buffer.concat(chunks).toString("utf8"));
   const { board, target, files, libraries } =
     validateFirmwareCompilationRequest(raw);
-  const allowed = ["arduino-cli-avr", "arduino-cli-rp2040", "arduino-cli-esp32"].includes(target.id);
+  const allowed = ["arduino-cli-avr", "arduino-cli-esp32"].includes(target.id);
   if (!allowed)
     throw new Error(
       "Requested toolchain is not enabled in this compiler image.",
