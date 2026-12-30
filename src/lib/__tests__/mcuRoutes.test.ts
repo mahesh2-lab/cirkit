@@ -75,7 +75,10 @@ it.each(["false", "true"])("applies the private HTTP opt-in (%s) to both product
   expect(fetchRunner).toHaveBeenCalledTimes(optIn === "true" ? 2 : 0);
   if (optIn === "true") {
     expect(fetchRunner).toHaveBeenCalledWith("http://host.docker.internal:3400/v1/compile", expect.objectContaining({
-      redirect: "error", headers: { "Content-Type": "application/json", Authorization: `Bearer ${"x".repeat(32)}` },
+      redirect: "error", headers: {
+        "Content-Type": "application/json", Authorization: `Bearer ${"x".repeat(32)}`,
+        "X-Compiler-Scope": expect.stringMatching(/^[a-f0-9]{64}$/),
+      },
     }));
   }
 });
