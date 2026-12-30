@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
+import { isIPv4 } from 'node:net';
 import { networkInterfaces } from 'node:os';
 import { setTimeout as delay } from 'node:timers/promises';
 
@@ -15,8 +17,18 @@ if (serviceMode) {
   assert.ok(env.MCU_COMPILER_IMAGE === expectedImage, 'Compiler service is not using the requested image');
   assert.equal(env.NODE_ENV, 'production');
   const bound = env.MCU_COMPILER_BIND || '127.0.0.1';
-  const local = Object.values(networkInterfaces()).flat().some(entry => entry?.family === 'IPv4' && entry.address === bound);
-  assert.ok(local, 'Compiler service must bind a local IPv4 interface');
+  assert.ok(isIPv4(bound) && bound !== '0.0.0.0', 'Compiler service requires a specific local IPv4 address');
+  let local = Object.values(networkInterfaces()).flat().some(entry => entry?.family === 'IPv4' && entry.address === bound);
+  // libuv can omit a Docker bridge with no active attachment (NO-CARRIER),
+  // even when Linux has assigned the gateway IP. Verify against kernel addresses
+  // instead of accepting arbitrary or wildcard addresses.
+  if (!local && process.platform === 'linux') {
+    try {
+      const interfaces = JSON.parse(execFileSync('ip', ['-j', '-4', 'address', 'show'], { encoding: 'utf8', timeout: 5000 }));
+      local = interfaces.some(iface => iface.addr_info?.some(entry => entry.family === 'inet' && entry.local === bound));
+    } catch { /* Fail closed when the local address cannot be confirmed. */ }
+  }
+  assert.ok(local, 'Compiler bind address is not assigned to a local IPv4 interface; check ip -4 address show');
   const port = Number(env.MCU_COMPILER_PORT || 3400);
   assert.ok(Number.isInteger(port) && port > 0 && port <= 65535);
   url = new URL(`http://${bound}:${port}/v1/compile`);
