@@ -221,13 +221,35 @@ jobs:
         if: always()
         run: docker rm -f cirkit-ci-staging || true
 
-  deploy_compiler:
-    name: Deploy compiler if release changed
-    needs: [build_compiler, test_staging]
+  deploy:
+    name: Deploy compiler and application
+    needs: [build, build_compiler, test_staging]
     runs-on: ubuntu-latest
-    timeout-minutes: 25
+    timeout-minutes: 45
     environment: production
+    permissions:
+      contents: read
+      packages: read
     steps:
+      - name: Check VPS SSH connectivity
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_PORT: ${{ secrets.VPS_PORT }}
+        run: |
+          set -euo pipefail
+          [ -n "$VPS_HOST" ] || { echo 'Missing VPS_HOST' >&2; exit 1; }
+          PORT="${VPS_PORT:-22}"
+          # Prefer IPv6, but GitHub-hosted runners may only have a global IPv4 route.
+          SSH_FAMILY=""
+          for attempt in 1 2 3; do
+            for family in -6 -4; do
+              if nc "$family" -z -w 10 "$VPS_HOST" "$PORT"; then SSH_FAMILY="$family"; break 2; fi
+            done
+            if [ "$attempt" -lt 3 ]; then sleep 5; fi
+          done
+          [ -n "$SSH_FAMILY" ] || { ip -4 route; ip -6 route; echo 'VPS SSH is unreachable over IPv4 and IPv6 from this runner' >&2; exit 1; }
+          echo "Connecting to VPS over IPv${SSH_FAMILY#-}"
+          echo "SSH_FAMILY=$SSH_FAMILY" >> "$GITHUB_ENV"
       - uses: actions/checkout@v4
       - name: Deploy under dedicated rootless compiler user
         env:
@@ -250,9 +272,7 @@ jobs:
           printf '%s\n' "$VPS_KNOWN_HOSTS" > ~/.ssh/known_hosts
           PORT="${VPS_PORT:-22}"
           host="cirkit-compiler@$VPS_HOST"
-          ip -6 route
-          nc -6 -z -w 10 "$VPS_HOST" "$PORT" || { echo 'VPS SSH is unreachable over IPv6 from this runner' >&2; exit 1; }
-          opts=(-6 -i ~/.ssh/compiler_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30)
+          opts=("$SSH_FAMILY" -i ~/.ssh/compiler_key -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=20 -o ServerAliveInterval=30)
           ssh "${opts[@]}" -p "$PORT" "$host" 'install -d -m 700 ~/.local/share/cirkit-compiler/incoming'
           scp "${opts[@]}" -P "$PORT" scripts/compiler-runner.mjs scripts/verify-compiler-runner.mjs scripts/deploy-compiler.sh docs/cirkit-compiler.service "$host:.local/share/cirkit-compiler/incoming/"
           ssh "${opts[@]}" -p "$PORT" "$host" "bash ~/.local/share/cirkit-compiler/incoming/deploy-compiler.sh $RELEASE $IMAGE"
@@ -260,15 +280,6 @@ jobs:
         if: always()
         run: rm -f ~/.ssh/compiler_key ~/.ssh/known_hosts
 
-  deploy:
-    needs: [build, test_staging, deploy_compiler]
-    runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment: production
-    permissions:
-      contents: read
-      packages: read
-    steps:
       - name: Configure SSH
         env:
           VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
@@ -293,8 +304,6 @@ jobs:
           [ -n "$VPS_HOST" ] || { echo "Missing required secret: VPS_HOST" >&2; exit 1; }
           [ -n "$GHCR_TOKEN" ] || { echo "Missing GitHub registry token" >&2; exit 1; }
           PORT="${VPS_PORT:-22}"
-          ip -6 route
-          nc -6 -z -w 10 "$VPS_HOST" "$PORT" || { echo 'VPS SSH is unreachable over IPv6 from this runner' >&2; exit 1; }
           # Send credentials only through the encrypted SSH stdin, never as remote command arguments.
           {
             printf 'set +x\n'
@@ -348,7 +357,7 @@ jobs:
             exit 1
           fi
           REMOTE
-          } | ssh -6 -i ~/.ssh/deploy_key -p "$PORT" \
+          } | ssh "$SSH_FAMILY" -i ~/.ssh/deploy_key -p "$PORT" \
             -o BatchMode=yes \
             -o StrictHostKeyChecking=yes \
             -o ConnectTimeout=20 \

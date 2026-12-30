@@ -79,6 +79,12 @@ a new image. The compiler deployment connects as `cirkit-compiler`, pulls the im
 the runner, verifies AVR and ESP32 compilation and rejects Pico requests. A failed
 verification restores the previous verified release (or stops the first failed release).
 The application deployment waits for compiler deployment/verification to succeed.
+Both deployments use the same GitHub Actions runner so that they share the verified
+network path to `VPS_HOST`. The workflow prefers IPv6 and falls back to IPv4 if
+the runner lacks IPv6 reachability. The selected protocol must pass a TCP check
+before any SSH credentials are configured, and SSH host-key verification remains
+mandatory. If neither address family is reachable, use an IPv6-capable dedicated
+deployment runner or restore IPv4 connectivity; do not disable SSH verification.
 No Docker or Podman socket is shared with the production application.
 
 ### One-time setup for automatic compiler deployment
