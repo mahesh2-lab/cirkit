@@ -123,8 +123,24 @@ export async function compileRemotely(
     throw new ToolchainValidationError("Isolated compiler is unavailable. Please try again.", 503);
   }
   if (!response.ok) {
-    await response.body?.cancel().catch(() => {});
-    throw new ToolchainValidationError("Isolated compiler could not complete the request.", response.status === 429 ? 429 : 503);
+    const failure = await readJsonRequestBody(response, 4096);
+    const reason = failure.ok && failure.value && typeof failure.value === "object"
+      ? (failure.value as { error?: unknown }).error : undefined;
+    // Do not expose arbitrary upstream bodies, credentials, or engine diagnostics.
+    console.warn("Isolated compiler request failed", { status: response.status, toolchain: request.toolchainId });
+    if (response.status === 401 || response.status === 403) {
+      throw new ToolchainValidationError("Isolated compiler authentication failed. Contact support.", 503);
+    }
+    if (response.status === 429) {
+      throw new ToolchainValidationError("Isolated compiler is busy. Please try again shortly.", 429);
+    }
+    if (response.status === 504) {
+      throw new ToolchainValidationError("Isolated compiler timed out. Please try again.", 503);
+    }
+    if (response.status === 503 && reason === "ESP32 compiler image is not configured.") {
+      throw new ToolchainValidationError("ESP32 compilation is not configured on this server. Contact support.", 503);
+    }
+    throw new ToolchainValidationError("Isolated compiler could not complete the request.", 503);
   }
   const result = await readJsonRequestBody(response, 10 * 1024 * 1024);
   if (!result.ok || !result.value || typeof result.value !== "object") {

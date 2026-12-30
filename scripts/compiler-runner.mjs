@@ -5,6 +5,7 @@ import { spawn } from "node:child_process";
 import { randomUUID, timingSafeEqual } from "node:crypto";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
+import { availableParallelism } from "node:os";
 
 const devDocker = process.argv.includes("--dev-docker");
 if (devDocker && process.env.NODE_ENV === "production") {
@@ -14,6 +15,7 @@ const engine = devDocker ? "docker" : "podman";
 const token = process.env.MCU_COMPILER_AUTH_TOKEN;
 const image = process.env.MCU_COMPILER_IMAGE || (devDocker ? "localhost/cirkit-compiler-job-esp32:1" : "localhost/cirkit-compiler-job:1");
 const esp32Image = process.env.MCU_COMPILER_ESP32_IMAGE || (devDocker ? image : undefined);
+const esp32Cpus = Math.min(2, availableParallelism());
 const host = devDocker ? "127.0.0.1" : process.env.MCU_COMPILER_BIND || "127.0.0.1";
 const port = Number(process.env.MCU_COMPILER_PORT || 3400);
 // Only the loopback-only, single-developer runner may mutate its library cache.
@@ -318,7 +320,10 @@ async function compile(body, response) {
     return reply(response, 400, { error: "Invalid JSON payload." });
   }
   const esp32 = request?.toolchainId === "arduino-cli-esp32";
-  if (esp32 && !esp32Image) return reply(response, 503, { error: "ESP32 compiler image is not configured." });
+  if (esp32 && !esp32Image) {
+    console.warn("Compiler job rejected: MCU_COMPILER_ESP32_IMAGE is not configured.");
+    return reply(response, 503, { error: "ESP32 compiler image is not configured." });
+  }
   if (allowLibraryInstall) await ensureVolumeReady();
   return new Promise((resolve) => {
     const name = `cirkit-job-${randomUUID()}`;
@@ -330,7 +335,7 @@ async function compile(body, response) {
       "--network=none", "--read-only", "--cap-drop=ALL",
       ...(devDocker ? [] : ["--http-proxy=false", "--read-only-tmpfs=false"]),
       "--security-opt=no-new-privileges", "--user=1000:1000",
-      esp32 ? "--memory=1536m" : "--memory=768m", esp32 ? "--cpus=2" : "--cpus=1",
+      esp32 ? "--memory=1536m" : "--memory=768m", `--cpus=${esp32 ? esp32Cpus : 1}`,
       esp32 ? "--pids-limit=128" : "--pids-limit=96",
       ...(devDocker ? [] : [esp32 ? "--timeout=310" : "--timeout=110"]), "--log-driver=none",
       // ESP32's PyInstaller-bundled esptool extracts libpython.so into /tmp, which requires exec (AVR stays noexec).
@@ -338,15 +343,17 @@ async function compile(body, response) {
       "--env=HOME=/tmp", "--env=TMPDIR=/tmp", "--env=MCU_COMPILER_OFFLINE=true",
       ...extraLibMounts,
       "-i", esp32 ? esp32Image : image,
-    ], { shell: false, stdio: ["pipe", "pipe", "ignore"] });
+    ], { shell: false, stdio: ["pipe", "pipe", "pipe"] });
     const output = [];
     let size = 0;
+    let engineError = "";
     let finished = false;
     function finish(status, result) {
       if (finished) return;
       finished = true;
       clearTimeout(timer);
       if (status !== 200) {
+        console.warn("Compiler job failed", { job: name, toolchain: esp32 ? "esp32" : "base", status, reason: result.error });
         child.kill("SIGKILL");
         removeJob(name);
       }
@@ -357,13 +364,25 @@ async function compile(body, response) {
     response.on("close", () => { if (!response.writableEnded) finish(503, { error: "Client disconnected." }); });
     child.on("error", () => finish(503, { error: "Compiler container could not start." }));
     child.stdin.on("error", () => {});
+    child.stderr.on("data", (chunk) => {
+      if (engineError.length < 8192) engineError += chunk.toString("utf8").slice(0, 8192 - engineError.length);
+    });
     child.stdout.on("data", (chunk) => {
       size += chunk.length;
       if (size > MAX_OUTPUT) finish(502, { error: "Compiler output exceeded its limit." });
       else if (!finished) output.push(chunk);
     });
-    child.on("close", (code) => {
-      if (code !== 0) return finish(502, { error: "Compiler container failed." });
+    child.on("close", (code, signal) => {
+      if (finished) return;
+      if (code !== 0) {
+        // Log only fixed categories, never user source or arbitrary subprocess output.
+        const category = /image.*(not found|unknown|does not exist)|no such image/i.test(engineError) ? "image missing"
+          : /cpu|cgroup|memory|resource limit/i.test(engineError) ? "resource or cgroup configuration"
+          : /permission denied|operation not permitted/i.test(engineError) ? "permissions"
+          : "unclassified";
+        console.warn("Compiler container exited", { job: name, code, signal, category });
+        return finish(502, { error: "Compiler container failed." });
+      }
       try {
         const result = JSON.parse(Buffer.concat(output).toString("utf8"));
         finish(200, result);

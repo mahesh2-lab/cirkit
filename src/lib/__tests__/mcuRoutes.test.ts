@@ -75,6 +75,26 @@ it.each(["false", "true"])("applies the private HTTP opt-in (%s) to both product
   }
 });
 
+it.each([
+  [401, "Unauthorized.", 503, "Isolated compiler authentication failed. Contact support."],
+  [429, "Compiler busy.", 429, "Isolated compiler is busy. Please try again shortly."],
+  [504, "Compiler job timed out.", 503, "Isolated compiler timed out. Please try again."],
+  [503, "ESP32 compiler image is not configured.", 503, "ESP32 compilation is not configured on this server. Contact support."],
+  [502, "private engine details", 503, "Isolated compiler could not complete the request."],
+] as const)("safely handles compiler runner HTTP %s", async (runnerStatus, error, status, message) => {
+  auth.mockResolvedValue({ user: { id: `compiler-failure-${runnerStatus}` } });
+  vi.stubEnv("MCU_COMPILER_RUNNER_URL", "http://localhost:3400");
+  vi.stubEnv("MCU_COMPILER_AUTH_TOKEN", "x".repeat(32));
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  vi.spyOn(globalThis, "fetch").mockResolvedValue(new Response(JSON.stringify({ error }), { status: runnerStatus }));
+  const response = await compile(new Request("http://localhost/api/mcu/compile", {
+    method: "POST",
+    body: JSON.stringify({ boardId: "esp32-devkit-v1", files: [{ name: "sketch.ino", content: "void setup() {} void loop() {}" }] }),
+  }));
+  expect(response.status).toBe(status);
+  expect(await response.json()).toEqual({ error: message });
+});
+
 it("requires a securely configured sandbox runner for ESP32 and Pico", async () => {
   auth.mockResolvedValue({ user: { id: "mcu-session" } });
   vi.stubEnv("ENABLE_ESP32", "false");

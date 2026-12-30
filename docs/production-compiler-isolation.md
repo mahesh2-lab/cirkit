@@ -80,7 +80,7 @@ podman build -f Dockerfile.dev-esp32 -t localhost/cirkit-compiler-job-esp32:1 .
 
 Set `MCU_COMPILER_ESP32_IMAGE=localhost/cirkit-compiler-job-esp32:1` on the host runner
 and restart it. Verify the isolated compiler with a smoke test before making the board visible.
-The runner chooses the image using the validated toolchain identifier. ESP32 jobs get two CPUs,
+The runner chooses the image using the validated toolchain identifier. ESP32 jobs get up to two available CPUs (one on single-CPU hosts),
 1536 MiB memory, 512 MiB temporary space and a 310-second container deadline.
 Windows Docker development can use the existing `scripts/dev-docker-compiler-runner.mjs` entry
 point with the same images (replace Podman with Docker when building); it binds loopback only.
@@ -93,6 +93,18 @@ CIRKIT_TEST_ESP32_FIRMWARE=true npm test -- src/simulation/microcontrollers/esp3
 
 Run the isolated compiler HTTP smoke test with `CIRKIT_AUDIT_ESP32=true` as well.
 Until the firmware, browser and isolated Linux tests pass, ESP32 remains experimental.
+
+## Troubleshoot failed compilation
+
+The application logs the upstream HTTP status and toolchain, and the runner logs job failures, container exit codes and coarse engine error categories without including firmware source or authentication tokens. Inspect the application logs and the dedicated runner service journal after reproducing a failure.
+
+From the application checkout on the VPS, test the authenticated runner directly from the running application container (without printing the shared token):
+
+```sh
+docker compose -f docker-compose.prod.yml exec -T cirkit node -e 'fetch(new URL("/v1/compile",process.env.MCU_COMPILER_RUNNER_URL),{method:"POST",headers:{"Content-Type":"application/json",Authorization:"Bearer "+process.env.MCU_COMPILER_AUTH_TOKEN.trim()},body:JSON.stringify({boardId:"arduino-uno",toolchainId:"arduino-cli-avr",targetId:"arduino:avr:uno",files:[{name:"sketch.ino",content:"void setup(){} void loop(){}"}],libraries:[]}),signal:AbortSignal.timeout(125000),redirect:"error"}).then(async r=>{const d=await r.json();console.log({status:r.status,ok:d.ok,error:d.error,stderr:d.ok===false?d.stderr:undefined})}).catch(e=>{console.error(e.message);process.exitCode=1})'
+```
+
+HTTP 401 indicates an authentication mismatch; 429 indicates the runner is busy; 504 indicates a timed-out job. HTTP 502 indicates a container or output failure. For an ESP32 image configuration error, verify that `MCU_COMPILER_ESP32_IMAGE` is set in the runner service environment and that the named image exists under the dedicated rootless Podman user (not root). If the compiler job implementation changed, rebuild its image from the matching source revision; runner-script changes only require updating its source and restarting the runner service.
 
 ## Limitations and release verification
 
