@@ -66,7 +66,7 @@ The host runner must execute as a dedicated unprivileged Linux user with rootles
    docker compose -f docker-compose.prod.yml up -d cirkit
    ```
 
-   Use the GHCR `IMAGE_TAG` matching the release (the GitHub Actions deployment sets it to the commit SHA). The Compose file and application image must both include the validator change. Changing this application-side URL policy alone does not require rebuilding or restarting the Podman compiler.
+   Use the GHCR `IMAGE_TAG` matching the release (the GitHub Actions deployment sets it to the commit SHA). The automated application deployment authenticates to GHCR via the read-only, job-scoped GitHub Actions token using SSH stdin and a temporary Docker configuration, removed at the end of deployment. It does not require a permanent Docker registry login on the VPS. For a manual pull of a private image, authenticate separately with package-read permissions. The Compose file and application image must both include the validator change. Changing this application-side URL policy alone does not require rebuilding or restarting the Podman compiler.
 
 ## Combined AVR and ESP32 compiler
 

@@ -263,6 +263,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     environment: production
+    permissions:
+      contents: read
+      packages: read
     steps:
       - name: Configure SSH
         env:
@@ -281,22 +284,37 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
           VPS_USER: ${{ secrets.VPS_USER }}
           VPS_PORT: ${{ secrets.VPS_PORT }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
           set -euo pipefail
           [ -n "$VPS_USER" ] || { echo "Missing required secret: VPS_USER" >&2; exit 1; }
           [ -n "$VPS_HOST" ] || { echo "Missing required secret: VPS_HOST" >&2; exit 1; }
+          [ -n "$GHCR_TOKEN" ] || { echo "Missing GitHub registry token" >&2; exit 1; }
           PORT="${VPS_PORT:-22}"
-          ssh -i ~/.ssh/deploy_key -p "$PORT" \
-            -o BatchMode=yes \
-            -o StrictHostKeyChecking=yes \
-            -o ConnectTimeout=20 \
-            -o ServerAliveInterval=30 \
-            "${VPS_USER}@${VPS_HOST}" "bash -s -- ${GITHUB_SHA}" <<'REMOTE'
+          # Send credentials only through the encrypted SSH stdin, never as remote command arguments.
+          {
+            printf 'set +x\n'
+            printf 'GHCR_TOKEN=%q\nGHCR_USER=%q\n' "$GHCR_TOKEN" "$GITHUB_ACTOR"
+            cat <<'REMOTE'
           set -euo pipefail
           NEW="$1"
           cd /opt/apps/cirkit
           OLD="$(cat .deployed_tag 2>/dev/null || true)"
           dc() { docker compose -f docker-compose.prod.yml "$@"; }
+
+          # Isolate registry authentication from the VPS user's permanent Docker config.
+          DOCKER_CONFIG="$(mktemp -d)"
+          export DOCKER_CONFIG
+          cleanup_registry() {
+            rm -f -- "$DOCKER_CONFIG/config.json"
+            rmdir -- "$DOCKER_CONFIG" 2>/dev/null || true
+          }
+          trap cleanup_registry EXIT
+          trap 'exit 130' INT
+          trap 'exit 143' HUP TERM
+          (umask 077; printf '{"auths":{"ghcr.io":{}}}\n' > "$DOCKER_CONFIG/config.json")
+          printf '%s\n' "$GHCR_TOKEN" | docker login ghcr.io --username "$GHCR_USER" --password-stdin
+          unset GHCR_TOKEN GHCR_USER
 
           git fetch origin
           git checkout --detach "$NEW"
@@ -326,6 +344,12 @@ jobs:
             exit 1
           fi
           REMOTE
+          } | ssh -i ~/.ssh/deploy_key -p "$PORT" \
+            -o BatchMode=yes \
+            -o StrictHostKeyChecking=yes \
+            -o ConnectTimeout=20 \
+            -o ServerAliveInterval=30 \
+            "${VPS_USER}@${VPS_HOST}" "bash -s -- ${GITHUB_SHA}"
 
       - name: Clean up SSH credentials
         if: always()
