@@ -90,10 +90,40 @@ jobs:
           context: .
           target: compiler-job
           platforms: linux/amd64
-          push: true
+          load: true
+          push: false
           tags: ${{ steps.release.outputs.image }}
           cache-from: type=gha,scope=compiler-job
           cache-to: type=gha,scope=compiler-job,mode=max
+      - uses: actions/setup-node@v4
+        if: steps.registry.outputs.exists != 'true'
+        with:
+          node-version: "24"
+      - name: Verify real AVR and ESP32 compilation before publishing
+        if: steps.registry.outputs.exists != 'true'
+        env:
+          MCU_COMPILER_IMAGE: ${{ steps.release.outputs.image }}
+          NODE_ENV: development
+          ALLOW_LIBRARY_INSTALL: 'false'
+          MCU_COMPILER_PORT: '33400'
+          CIRKIT_AUDIT_COMPILER_URL: http://127.0.0.1:33400/v1/compile
+          CIRKIT_AUDIT_ESP32: 'true'
+        run: |
+          set -euo pipefail
+          export MCU_COMPILER_AUTH_TOKEN="$(openssl rand -hex 32)"
+          node scripts/dev-docker-compiler-runner.mjs &
+          runner_pid=$!
+          trap 'kill "$runner_pid" 2>/dev/null || true; wait "$runner_pid" 2>/dev/null || true' EXIT
+          for i in $(seq 1 15); do
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' --max-time 2 -X POST "$CIRKIT_AUDIT_COMPILER_URL")" = 401 ]; then break; fi
+            sleep 1
+          done
+          node scripts/verify-compiler-runner.mjs
+      - name: Publish verified compiler image
+        if: steps.registry.outputs.exists != 'true'
+        env:
+          IMAGE: ${{ steps.release.outputs.image }}
+        run: docker push "$IMAGE"
 
   test_staging:
     name: Stage & Test on GitHub

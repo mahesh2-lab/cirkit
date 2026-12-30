@@ -58,7 +58,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates
     && (cd /tmp && grep -F "${archive}" arduino-checksums.txt | sha256sum -c -) \
     && tar -xzf "/tmp/${archive}" -C /usr/local/bin arduino-cli \
     && rm "/tmp/${archive}" /tmp/arduino-checksums.txt \
-    && install -d -o node -g node /opt/arduino/data /opt/arduino/user
+    && install -d -o node -g node /opt/arduino/data /opt/arduino/user /opt/arduino/esptool-tmp
 
 USER node
 

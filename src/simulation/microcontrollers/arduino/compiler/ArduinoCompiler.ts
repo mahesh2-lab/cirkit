@@ -188,7 +188,7 @@ export async function resolveArduinoCliBinary(): Promise<string> {
   return 'arduino-cli';
 }
 
-function buildSanitizedEnv(): NodeJS.ProcessEnv {
+function buildSanitizedEnv(useEsp32ToolTmp = false): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
     NODE_ENV: process.env.NODE_ENV ?? 'production',
     PATH: process.env.PATH ?? '',
@@ -205,6 +205,12 @@ function buildSanitizedEnv(): NodeJS.ProcessEnv {
   } else {
     if (process.env.HOME) env.HOME = process.env.HOME;
     if (process.env.TMPDIR) env.TMPDIR = process.env.TMPDIR;
+    if (useEsp32ToolTmp && process.platform === 'linux' && process.env.MCU_COMPILER_OFFLINE === 'true' &&
+        process.env.MCU_COMPILER_ESP32_TMPDIR === '/opt/arduino/esptool-tmp') {
+      // The job's sketch directory remains under noexec /tmp; only the CLI
+      // subprocess and its tool children use the dedicated executable tmpfs.
+      env.TMPDIR = '/opt/arduino/esptool-tmp';
+    }
   }
   // Keep the CLI on the same project-local package cache used by integration
   // tests and local core installs. Without these paths, a child process starts
@@ -241,7 +247,8 @@ function runProcessWithTimeout(
   bin: string,
   args: string[],
   cwd: string,
-  timeoutMs: number
+  timeoutMs: number,
+  useEsp32ToolTmp = false
 ): Promise<{
   code: number | null;
   stdout: string;
@@ -258,7 +265,7 @@ function runProcessWithTimeout(
     const child = spawn(bin, args, {
       cwd,
       shell: false,
-      env: buildSanitizedEnv(),
+      env: buildSanitizedEnv(useEsp32ToolTmp),
       windowsHide: true,
     });
 
@@ -548,7 +555,8 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
         cliBin,
         args,
         jobDir,
-        compileTimeoutMs
+        compileTimeoutMs,
+        toolchainId === 'arduino-cli-esp32'
       );
       const durationMs = Date.now() - start;
 

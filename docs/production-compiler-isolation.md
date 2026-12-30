@@ -74,7 +74,8 @@ The GitHub deployment workflow builds and publishes one AMD64 compiler image,
 `ghcr.io/<owner>/cirkit-compiler:<compiler-input-hash>`. Its release tag is a SHA-256
 fingerprint of the compiler build inputs, board definitions, dependencies and deployment
 scripts, not the application commit SHA. An existing image is reused. The compiler
-deployment connects as `cirkit-compiler`, pulls the image only when needed, switches
+build runs real AVR/ESP32 compilation through an isolated Docker job before publishing
+a new image. The compiler deployment connects as `cirkit-compiler`, pulls the image only when needed, switches
 the runner, verifies AVR and ESP32 compilation and rejects Pico requests. A failed
 verification restores the previous verified release (or stops the first failed release).
 The application deployment waits for compiler deployment/verification to succeed.
@@ -140,6 +141,12 @@ No Docker or Podman socket is shared with the production application.
 ### Runtime and development
 Both boards use the same image but retain board-specific resource limits. ESP32 jobs get up to two available CPUs (one on single-CPU hosts),
 1536 MiB memory, 512 MiB temporary space and a 310-second container deadline.
+Both boards keep the sketch workspace (`/tmp`) mounted `noexec`. Only ESP32 jobs
+receive a separate 128 MiB `exec,nosuid,nodev` tmpfs at `/opt/arduino/esptool-tmp`,
+used as the Arduino CLI subprocess's `TMPDIR` so the pinned ESP32 esptool can load
+its unpacked Python shared libraries. This temporary mount is destroyed with the
+job, does not mount any host filesystem, and does not change network, rootless,
+read-only root filesystem, capability, or process restrictions. AVR jobs never receive it.
 Windows Docker development can use the same image and the Compose development runner:
 
 ```sh

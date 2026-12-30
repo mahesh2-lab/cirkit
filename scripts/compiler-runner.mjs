@@ -337,8 +337,13 @@ async function compile(body, response) {
       esp32 ? "--memory=1536m" : "--memory=768m", `--cpus=${esp32 ? esp32Cpus : 1}`,
       esp32 ? "--pids-limit=128" : "--pids-limit=96",
       ...(devDocker ? [] : [esp32 ? "--timeout=310" : "--timeout=110"]), "--log-driver=none",
-      // ESP32's PyInstaller-bundled esptool extracts libpython.so into /tmp, which requires exec (AVR stays noexec).
-      `--tmpfs=/tmp:rw,nosuid,nodev,${esp32 && devDocker ? "exec" : "noexec"},size=${esp32 ? 512 : 256}m,mode=1777`,
+      // Keep the sketch workspace noexec for both boards. Only ESP32 needs an
+      // executable tmpfs for PyInstaller's extracted Python shared libraries.
+      `--tmpfs=/tmp:rw,nosuid,nodev,noexec,size=${esp32 ? 512 : 256}m,mode=1777`,
+      ...(esp32 ? [
+        "--tmpfs=/opt/arduino/esptool-tmp:rw,nosuid,nodev,exec,size=128m,mode=1777",
+        "--env=MCU_COMPILER_ESP32_TMPDIR=/opt/arduino/esptool-tmp",
+      ] : []),
       "--env=HOME=/tmp", "--env=TMPDIR=/tmp", "--env=MCU_COMPILER_OFFLINE=true",
       ...extraLibMounts,
       "-i", image,
