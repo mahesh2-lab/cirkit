@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { randomBytes } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { isIPv4 } from 'node:net';
@@ -39,7 +40,26 @@ if (serviceMode) {
 assert.equal(url.protocol, 'http:');
 assert.ok(token && token.length >= 32);
 const body = { boardId: 'arduino-uno', toolchainId: 'arduino-cli-avr', fqbn: 'arduino:avr:uno', files: [{ name: 'sketch.ino', content: 'void setup(){pinMode(13,OUTPUT);} void loop(){digitalWrite(13,HIGH);}' }], libraries: [] };
-const request = (payload, authorized = true) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', ...(authorized ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(payload), signal: AbortSignal.timeout(payload.toolchainId === "arduino-cli-esp32" ? 330000 : 125000), redirect: 'error' });
+const scope = randomBytes(32).toString('hex');
+const request = (payload, authorized = true) => fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Compiler-Scope': scope, ...(authorized ? { Authorization: `Bearer ${token}` } : {}) }, body: JSON.stringify(payload), signal: AbortSignal.timeout(payload.toolchainId === "arduino-cli-esp32" ? 330000 : 125000), redirect: 'error' });
+async function benchmark(payload) {
+  const start = performance.now();
+  const first = await request(payload);
+  assert.equal(first.status, 200);
+  const result = await first.json();
+  assert.equal(result.ok, true, result.stderr);
+  assert.equal(result.cached, false);
+  if (!serviceMode && process.env.ALLOW_LIBRARY_INSTALL !== 'false') return result;
+  const warmStart = performance.now();
+  const repeat = await request(payload);
+  assert.equal(repeat.status, 200);
+  const cached = await repeat.json();
+  const elapsed = performance.now() - warmStart;
+  assert.equal(cached.artifact?.payload === result.artifact.payload, true, 'Repeated firmware changed');
+  assert.equal(cached.cached, true);
+  console.log(payload.boardId, { firstMs: Math.round(warmStart - start), repeatMs: Math.round(elapsed), cached: cached.cached });
+  return result;
+}
 if (serviceMode) {
   let ready = false;
   for (let attempt = 0; attempt < 15 && !ready; attempt++) {
@@ -54,9 +74,7 @@ if (serviceMode) {
 assert.equal((await request(body, false)).status, 401);
 const pico = await request({ ...body, boardId: 'rpi-pico', toolchainId: 'arduino-cli-rp2040', fqbn: 'rp2040:rp2040:rpipico' });
 assert.equal(pico.status, 400, 'Disabled Pico toolchain must be rejected before launching a compiler job');
-const response = await request(body);
-assert.equal(response.status, 200, 'Compiler runner request');
-const result = await response.json();
+const result = await benchmark(body);
 assert.equal(result.ok, true, 'Real AVR compilation failed');
 assert.match(result.hex ?? '', /:00000001FF/);
 const denied = await request({ ...body, libraries: ['AuditUninstalledLibrary'] });
@@ -67,9 +85,7 @@ console.log('Runner authorization, real firmware compilation and uninstalled lib
 if (serviceMode || process.env.CIRKIT_AUDIT_ESP32 === "true") {
   const esp32 = { ...body, boardId: "esp32-devkit-v1", toolchainId: "arduino-cli-esp32", fqbn: "esp32:esp32:esp32",
     files: [{ name: "sketch.ino", content: 'void setup(){pinMode(2,OUTPUT);} void loop(){digitalWrite(2,HIGH); delay(50); digitalWrite(2,LOW); delay(50);}' }] };
-  const response = await request(esp32);
-  assert.equal(response.status, 200, "ESP32 runner request");
-  const result = await response.json();
+  const result = await benchmark(esp32);
   assert.equal(result.ok, true, result.stderr);
   assert.equal(result.artifact.format, "bin");
   const bytes = Buffer.from(result.artifact.payload, "base64");

@@ -78,6 +78,17 @@ RUN arduino-cli lib install --no-deps \
     "Keypad@3.1.1" "Adafruit NeoPixel@1.16.0" "OneWire@2.3.8" \
     "DHT sensor library@1.4.7" "Stepper@1.1.3" "ghostl@1.0.1" "EspSoftwareSerial@8.1.0" "ESP32Servo@6.0.0"
 
+# Build only trusted board cores here. Sketches and mutable cache files stay job-local.
+RUN set -eu; \
+    mkdir /tmp/seed; \
+    printf 'void setup() {}\nvoid loop() {}\n' > /tmp/seed/seed.ino; \
+    export ARDUINO_BUILD_CACHE_PATH=/opt/arduino/precompiled; \
+    for board in arduino:avr:uno esp32:esp32:esp32; do \
+      arduino-cli compile --jobs 2 --fqbn "$board" /tmp/seed; \
+    done; \
+    test -d "$ARDUINO_BUILD_CACHE_PATH/cores"; \
+    rm -rf "$ARDUINO_BUILD_CACHE_PATH/sketches" /tmp/seed
+
 # Copy application compiler code after the expensive toolchain layers for build-cache reuse.
 COPY --from=compiler-bundle --chown=node:node /app/dist/compiler-job.mjs /app/compiler-job.mjs
 ENTRYPOINT ["node", "/app/compiler-job.mjs"]

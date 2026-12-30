@@ -473,9 +473,14 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
         fs.mkdir(path.join(jobDir, 'downloads'), { recursive: true }),
       ]);
 
+      const useImageCores = process.env.MCU_COMPILER_OFFLINE === 'true' &&
+        await fileExists('/opt/arduino/precompiled/cores');
+      const cacheConfig = useImageCores
+        ? `build_cache:\n  path: ${JSON.stringify(buildDir)}\n  extra_paths: ["/opt/arduino/precompiled"]\n`
+        : '';
       await fs.writeFile(
         cliConfigPath,
-        `directories:\n  user: ${JSON.stringify(jobDir)}\n  downloads: ${JSON.stringify(path.join(jobDir, 'downloads'))}\n`,
+        `directories:\n  user: ${JSON.stringify(jobDir)}\n  downloads: ${JSON.stringify(path.join(jobDir, 'downloads'))}\n${cacheConfig}`,
         'utf-8'
       );
 
@@ -542,10 +547,10 @@ export class ArduinoCliCompiler implements FirmwareToolchain {
         'json',
         '--no-color',
         '--jobs',
-        '2',
+        process.env.MCU_COMPILER_JOBS === '1' || os.availableParallelism() === 1 ? '1' : '2',
         ...libFlags,
-        '--build-path',
-        buildDir,
+        // An explicit build path disables Arduino CLI's precompiled core lookup.
+        ...(useImageCores ? [] : ['--build-path', buildDir]),
         '--output-dir',
         outDir,
         sketchDir,

@@ -145,6 +145,20 @@ No Docker or Podman socket is shared with the production application.
    `journalctl --user -u cirkit-compiler.service` for the managed runner.
 
 ### Runtime and development
+The compiler image seeds Uno and ESP32 cores from a trusted empty sketch. Each
+job uses a private writable build directory and can consult the image's immutable
+core cache. No writable cache is shared between containers.
+
+The runner reuses successful firmware for ten minutes for the same authenticated
+account, request and image. It keeps up to 64 results or 32 MiB in memory. A
+runner restart clears them. Requests without an account scope and development
+runners with mutable libraries bypass this cache. On a single CPU, one job runs
+at a time and additional uncached requests receive HTTP 429.
+
+Run `node --test scripts/check-compiler-cache.mjs` to exercise the runner with
+a mock compiler. Linux release verification records first and repeat request
+times for each board with a fresh scope and checks identical cached firmware.
+
 Both boards use the same image but retain board-specific resource limits. ESP32 jobs get up to two available CPUs (one on single-CPU hosts),
 1536 MiB memory, 512 MiB temporary space and a 310-second container deadline.
 Both boards keep the sketch workspace (`/tmp`) mounted `noexec`. Only ESP32 jobs

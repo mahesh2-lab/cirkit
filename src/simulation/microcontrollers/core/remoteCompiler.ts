@@ -1,4 +1,5 @@
 import "server-only";
+import { createHash } from "node:crypto";
 import { readJsonRequestBody } from "../../../utils/requestBody";
 import { ToolchainValidationError, type FirmwareCompilationRequest, type FirmwareCompilationResult } from "./FirmwareToolchainRegistry";
 import type { FirmwareFormat } from "./types";
@@ -108,12 +109,16 @@ export async function compileRemotely(
   config: { url: string; token: string },
   request: FirmwareCompilationRequest,
   format: FirmwareFormat,
+  userId?: string,
 ): Promise<FirmwareCompilationResult> {
   let response: Response;
   try {
     response = await fetch(config.url, {
       method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${config.token}` },
+      headers: {
+        "Content-Type": "application/json", Authorization: `Bearer ${config.token}`,
+        ...(userId ? { "X-Compiler-Scope": createHash("sha256").update(userId).digest("hex") } : {}),
+      },
       body: JSON.stringify(request),
       redirect: "error",
       cache: "no-store",

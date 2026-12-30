@@ -2,7 +2,7 @@
 // The application never gets access to a container-engine socket or host filesystem.
 import { createServer } from "node:http";
 import { spawn } from "node:child_process";
-import { randomUUID, timingSafeEqual } from "node:crypto";
+import { createHash, randomUUID, timingSafeEqual } from "node:crypto";
 import { lookup as dnsLookup } from "node:dns/promises";
 import { isIP } from "node:net";
 import { availableParallelism } from "node:os";
@@ -91,6 +91,34 @@ const authValue = Buffer.from(`Bearer ${token}`);
 const MAX_INPUT = 512 * 1024;
 const MAX_OUTPUT = 10 * 1024 * 1024;
 let active = 0;
+let compiling = 0;
+const maxCompiles = Math.min(2, availableParallelism());
+const cacheBudget = 32 * 1024 * 1024;
+const firmwareCache = new Map();
+let cacheBytes = 0;
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, entry] of firmwareCache) {
+    if (entry.expires > now) break;
+    cacheBytes -= entry.data.length;
+    firmwareCache.delete(id);
+  }
+}, 60_000).unref();
+
+// Only the authenticated app supplies the account scope. Never persist source
+// or mount a shared writable directory inside a compilation container.
+function rememberFirmware(key, result) {
+  const data = Buffer.from(JSON.stringify({ ...result, cached: true, durationMs: 0 }));
+  if (data.length > MAX_OUTPUT) return;
+  const now = Date.now();
+  for (const [id, entry] of firmwareCache) {
+    if (entry.expires > now && cacheBytes + data.length <= cacheBudget && firmwareCache.size < 64 && id !== key) continue;
+    cacheBytes -= entry.data.length;
+    firmwareCache.delete(id);
+  }
+  firmwareCache.set(key, { data, expires: now + 10 * 60_000 });
+  cacheBytes += data.length;
+}
 
 function reply(response, status, body) {
   response.writeHead(status, { "content-type": "application/json", "cache-control": "no-store", "x-content-type-options": "nosniff" });
@@ -312,7 +340,7 @@ async function installLibrary(body, response) {
   return reply(response, 200, { ok: true, libraryName: name, message: `Installed "${name}".` });
 }
 
-async function compile(body, response) {
+async function compile(body, response, scope) {
   let request;
   try {
     request = JSON.parse(body.toString("utf8"));
@@ -323,7 +351,15 @@ async function compile(body, response) {
     return reply(response, 400, { error: "Requested toolchain is not enabled in this deployment." });
   }
   const esp32 = request.toolchainId === "arduino-cli-esp32";
+  const key = !allowLibraryInstall && typeof scope === "string" && /^[a-f0-9]{64}$/.test(scope)
+    ? createHash("sha256").update(image).update("\0").update(scope).update(body).digest("hex") : null;
+  const hit = key && firmwareCache.get(key);
+  if (hit && hit.expires > Date.now()) {
+    return reply(response, 200, JSON.parse(hit.data.toString("utf8")));
+  }
   if (allowLibraryInstall) await ensureVolumeReady();
+  if (compiling >= maxCompiles) return reply(response, 429, { error: "Compiler busy." });
+  compiling++;
   return new Promise((resolve) => {
     const name = `cirkit-job-${randomUUID()}`;
     const extraLibMounts = allowLibraryInstall
@@ -345,6 +381,7 @@ async function compile(body, response) {
         "--env=MCU_COMPILER_ESP32_TMPDIR=/opt/arduino/esptool-tmp",
       ] : []),
       "--env=HOME=/tmp", "--env=TMPDIR=/tmp", "--env=MCU_COMPILER_OFFLINE=true",
+      `--env=MCU_COMPILER_JOBS=${esp32 ? esp32Cpus : 1}`,
       ...extraLibMounts,
       "-i", image,
     ], { shell: false, stdio: ["pipe", "pipe", "pipe"] });
@@ -389,13 +426,14 @@ async function compile(body, response) {
       }
       try {
         const result = JSON.parse(Buffer.concat(output).toString("utf8"));
+        if (key && result?.ok === true && result.artifact?.payload) rememberFirmware(key, result);
         finish(200, result);
       } catch {
         finish(502, { error: "Invalid compiler output." });
       }
     });
     child.stdin.end(body);
-  });
+  }).finally(() => { compiling--; });
 }
 
 const server = createServer(async (request, response) => {
@@ -419,7 +457,7 @@ const server = createServer(async (request, response) => {
     const payload = Buffer.concat(chunks);
     if (isSearch) await searchLibraries(payload, response);
     else if (isInstall) await installLibrary(payload, response);
-    else await compile(payload, response);
+    else await compile(payload, response, request.headers["x-compiler-scope"]);
   } catch {
     if (!response.destroyed && !response.writableEnded) reply(response, 400, { error: "Invalid request." });
   } finally {

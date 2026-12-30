@@ -46,7 +46,7 @@ export async function handleFirmwareCompilePost(
         files,
         libraries,
       };
-      const result = await compileRemotely(config, compilation, target.outputFormat);
+      const result = await compileRemotely(config, compilation, target.outputFormat, session.user.id);
       void recordUserActivity(session.user.id, 'compile');
 
       return NextResponse.json(result, {
